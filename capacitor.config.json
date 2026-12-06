@@ -1,0 +1,8 @@
+{
+  "appId": "io.github.huotian.dschat",
+  "appName": "DeepSeek Chat",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}
