@@ -35,3 +35,22 @@
   margin: 0 auto;
   padding-bottom: 24px;
 }
+
+/* 更早消息的展开入口：只在消息超过渲染窗口时出现 */
+.earlier {
+  display: block;
+  width: fit-content;
+  margin: 18px auto 0;
+  padding: 6px 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 100px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+  }
+}

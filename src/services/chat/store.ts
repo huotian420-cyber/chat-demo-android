@@ -51,6 +51,8 @@ const SAFETY_CHECK = { level: 'high' } as const
 const FILE_RETRY_LIMIT = 2
 /** 退避基数，第 n 次重试等待 2^n 倍；连续失败达到上限就放弃，把原始报错展示出来 */
 const FILE_RETRY_BASE_DELAY = 1000
+/** 流式增量提交到界面的最小间隔（毫秒）：合并高频 SSE 事件，避免每帧重解析整篇 Markdown */
+const FLUSH_MIN_INTERVAL = 100
 
 /** 阅读链接始终开启，智能搜索开关控制是否另行声明搜索工具（含边想边搜）。 */
 const serverTools = (search: boolean): CreateMessageRequest['tools'] => {
@@ -992,10 +994,25 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
   set((state) => ({ streaming: { ...state.streaming, [sessionId]: controller } }))
   let reply = initial
   let frame = 0
+  // 上次提交界面/落盘的时间：流式增量按帧合并，但最多 FLUSH_MIN_INTERVAL 一次，
+  // 长回答时不至于每帧都重新解析整篇 Markdown。
+  let lastFlush = 0
   const flush = () => {
     cancelAnimationFrame(frame)
     frame = 0
+    lastFlush = performance.now()
     updateReply(sessionId, reply)
+  }
+  const scheduleFlush = () => {
+    const wait = FLUSH_MIN_INTERVAL - (performance.now() - lastFlush)
+    if (wait <= 0) {
+      flush()
+      return
+    }
+    frame ||= requestAnimationFrame(() => {
+      frame = 0
+      setTimeout(flush, Math.max(0, FLUSH_MIN_INTERVAL - (performance.now() - lastFlush)))
+    })
   }
   streamFlushes.set(sessionId, flush)
 
@@ -1053,7 +1070,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           if (document.visibilityState === 'hidden') {
             flush()
           } else {
-            frame ||= requestAnimationFrame(flush)
+            scheduleFlush()
           }
         }
         reply = settleReply(reply, 'done', Date.now())

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useIsMobile } from '../../app/viewport.js'
+import { useTranslate } from '../../i18n/index.js'
 import {
   buildMessageVersions,
   getVisibleMessages,
@@ -32,6 +33,11 @@ import styles from './MessageList.module.css'
 /** 距底部小于该值时视为在底部，流式内容增长时跟随 */
 const STICKY_THRESHOLD = 40
 const EMPTY_VERSIONS: MessageVersions = { ids: [], index: -1 }
+/** 超过这么多条消息时只渲染最近的一截，往上滚再按需展开（手机端长会话的主要卡顿来源） */
+const WINDOW_INITIAL = 30
+const WINDOW_STEP = 20
+/** 触顶前提前展开的距离，避免用户看到空白 */
+const WINDOW_TOP_THRESHOLD = 200
 
 export const MessageList = ({
   session,
@@ -43,6 +49,7 @@ export const MessageList = ({
   footer: React.ReactNode
 }) => {
   const isMobile = useIsMobile()
+  const t = useTranslate()
   const scrollRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const stickyRef = useRef(true)
@@ -52,6 +59,9 @@ export const MessageList = ({
   const [previousVersions, setPreviousVersions] = useState(() =>
     buildMessageVersions(session, new Map())
   )
+  // 切会话时重新从最近的一截开始渲染
+  const [visibleCount, setVisibleCount] = useState(WINDOW_INITIAL)
+  useEffect(() => setVisibleCount(WINDOW_INITIAL), [session.id])
   const versions = useMemo(
     () => buildMessageVersions(session, previousVersions),
     [session, previousVersions]
@@ -134,20 +144,38 @@ export const MessageList = ({
         stickyRef.current = false
       }
       scrollTopRef.current = el.scrollTop
+      // 滚到顶部附近时再放出更早的消息，滚动条高度变化交给浏览器补偿
+      if (el.scrollTop < WINDOW_TOP_THRESHOLD) {
+        setVisibleCount((count) => Math.min(messages.length, count + WINDOW_STEP))
+      }
     }
     el.addEventListener('scroll', onScroll, { passive: true })
     return () => el.removeEventListener('scroll', onScroll)
-  }, [isMobile, scrollToBottom])
+  }, [isMobile, scrollToBottom, messages.length])
 
   const lastIndex = messages.length - 1
   const uploadRetryId = getUploadRetryId(messages, streaming)
+  // 只渲染最近 visibleCount 条；切会话时重置，长会话首屏不用铺满整段历史
+  const firstVisible = Math.max(0, messages.length - visibleCount)
+  const visible = firstVisible === 0 ? messages : messages.slice(firstVisible)
   return (
     <ScrollToBottomContext.Provider value={scrollToBottom}>
       <div ref={isMobile ? undefined : scrollRef} className={styles.container}>
         <div ref={isMobile ? scrollRef : undefined} className={styles.scroll}>
           <div ref={contentRef} className={styles.column}>
-            {messages.map((message, index) =>
-              message.role === 'user' ? (
+            {/* 还有更早的消息没渲染时给个提示，避免用户以为记录丢了 */}
+            {firstVisible > 0 ? (
+              <button
+                type="button"
+                className={styles.earlier}
+                onClick={() => setVisibleCount((count) => Math.min(messages.length, count + WINDOW_STEP))}
+              >
+                {t('loadEarlierMessages', { count: Math.min(WINDOW_STEP, firstVisible) })}
+              </button>
+            ) : null}
+            {visible.map((message, offset) => {
+              const index = firstVisible + offset
+              return message.role === 'user' ? (
                 <UserMessage
                   key={message.id}
                   sessionId={session.id}
@@ -171,7 +199,7 @@ export const MessageList = ({
                   onSelectVersion={selectVersion}
                 />
               )
-            )}
+            })}
           </div>
         </div>
         {footer}

@@ -64,3 +64,21 @@ body.change-theme *::after {
     scroll-behavior: auto !important;
   }
 }
+
+/*
+ * 手机端把逐帧动效换成静态样式。
+ * 低端安卓机上，流式文字每帧刷新时，shimmer 文字渐变 + 多重投影会让浏览器每帧重绘整块区域。
+ */
+@media not all and (min-width: 768px) {
+  /* 标题 shimmer 改成常色；背景渐变 + 文字裁剪 + 位移动画在低端机上很贵 */
+  [class*='shimmer'] {
+    animation: none !important;
+    background: none !important;
+    color: var(--dsw-alias-label-secondary);
+  }
+
+  /* 输入框和侧栏的投影在流式刷新期间会反复重绘，手机上省掉 */
+  [class*='wrapper']:has(textarea) {
+    box-shadow: none !important;
+  }
+}
