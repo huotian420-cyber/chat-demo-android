@@ -5,7 +5,7 @@
 
 - 上游版本：`chat-demo` v0.1.4（commit `cdf9617`）
 - 本仓产物：`dist/`（静态站点，可直接打开 `dist/index.html`）+ `deepseek-chat-demo.apk`
-- APK：`versionCode 2` / `versionName 1.1`，包名 `io.github.huotian.dschat`
+- APK：`versionCode 3` / `versionName 1.2`，包名 `io.github.huotian.dschat`
 - 首次使用：打开后在「设置」里填 DeepSeek API Key。数据（会话、附件、设置）只存在本机。
 
 ## 升级不会丢聊天记录
@@ -46,7 +46,18 @@ APK 里 `navigator.clipboard` 在 WebView 中经常被安全策略挡住，失�
 2. 浏览器里走 `navigator.clipboard.writeText`
 3. 最后退到 textarea + `execCommand('copy')`，并保存/恢复用户原有选中范围
 
-### 3. 流畅度
+### 3. 导出历史
+
+和复制同因：WebView 里 `<a download>` 对 `blob:` URL 基本不生效，且没有下载管理器接管 —— 点了没反应。
+
+现在（`src/utils/saveFile.ts`）：
+
+- **APK 里**：ZIP 写到应用缓存目录，再唤起系统分享面板（存到文件 / 发给自己 / 传网盘都行），状态栏显示「已生成，请选择保存位置或分享」
+- **浏览器里**：仍是原来的 `<a download>`
+
+用到的插件：`@capacitor/filesystem`（Cache 目录，不需要存储权限）+ `@capacitor/share`。
+
+### 4. 流畅度
 
 | 改动 | 位置 | 原因 |
 | --- | --- | --- |
@@ -58,7 +69,7 @@ APK 里 `navigator.clipboard` 在 WebView 中经常被安全策略挡住，失�
 | 手机端关掉 shimmer 文字渐变、输入框投影 | `global.css` | 低端机每帧重绘整块区域 |
 | `prefers-reduced-motion` 下关闭动画/过渡 | 同上 | 省电模式下的合成压力 |
 
-### 4. 打包
+### 5. 打包
 
 - Capacitor 7 壳，前端静态资源进 APK，离线也能开界面（对话仍需联网）
 - `appId`：`io.github.huotian.dschat`，`minSdk 23` / `targetSdk 35`
@@ -109,3 +120,4 @@ deepseek-chat-demo.apk  已签名安装包
 ## 许可
 
 上游 MIT，见 `LICENSE`。APK 内也保留了该文件。
+

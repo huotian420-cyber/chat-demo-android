@@ -17,6 +17,7 @@ import {
   importHistory,
 } from '../../services/chat/backup.js'
 import { useIsMobile } from '../../app/viewport.js'
+import { saveExportFile } from '../../utils/saveFile.js'
 import { useChatStore } from '../../services/chat/store.js'
 import { regionCodes, getRegionName, provinces } from '../../services/location.js'
 import {
@@ -575,12 +576,11 @@ const ExportHistory = ({ disabled }: { disabled: boolean }) => {
     setStatus(null)
     try {
       const { name, blob } = await exportHistory()
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = name
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(url), 10_000)
+      // 原生壳里 <a download> 不生效，走 文件 + 系统分享 面板
+      const result = await saveExportFile(name, blob)
+      setStatus({
+        key: result === 'shared' ? 'historyExportedToShare' : 'historyExported',
+      })
     } catch (error) {
       setStatus(errorStatus('historyExportFailed', error))
     } finally {
