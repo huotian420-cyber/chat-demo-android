@@ -1,75 +1,111 @@
-# chat-demo
+# DeepSeek Chat Demo — 改版前端 + Android 安装包
 
-English | [简体中文](README.zh-CN.md)
+基于 DeepSeek 官方开源的 [chat-demo](https://github.com/deepseek-ai/chat-demo)（MIT）改造：
+修了手机端回车分段、复制失效，给流式渲染和长会话做了减负，并打包成可直接安装的 APK。
 
-A static chat demo powered by the DeepSeek API. No application backend is required: the browser connects directly to the configured API service.
+- 上游版本：`chat-demo` v0.1.4（commit `cdf9617`）
+- 本仓产物：`dist/`（静态站点，可直接打开 `dist/index.html`）+ `deepseek-chat-demo.apk`
+- APK：`versionCode 2` / `versionName 1.1`，包名 `io.github.huotian.dschat`
+- 首次使用：打开后在「设置」里填 DeepSeek API Key。数据（会话、附件、设置）只存在本机。
 
-You can [try the app online](https://deepseek-ai.github.io/chat-demo/) or download the archive from [Releases](https://github.com/deepseek-ai/deepseek-chat-demo/releases), extract it, and double-click `index.html` to use it locally without installation or a build. Enter your API key in Settings before your first chat.
+## 升级不会丢聊天记录
 
-## Getting started
+聊天记录存在 WebView 本地的 IndexedDB（库名 `chat-demo`，当前 schema 版本 11），
+键是 **origin + IndexedDB 库名**：
 
-Install Node.js 22.12+ and pnpm, then run:
+- `applicationId` 一直是 `io.github.huotian.dschat`，`androidScheme` 一直是 `https`
+  → origin 恒为 `https://localhost`，升级安装不会换 origin
+- 签名证书固定为同一把（SHA-256 `fc0832e3…eefaee`），所以是**覆盖升级**而不是并行装两个
+- IndexedDB 的 `upgrade` 回调只增补缺失的 object store / 索引，不动已有记录
+- 想多一层保险：设置 → 数据管理 → 导出历史（ZIP），升级后导入即可
+
+> 唯一会丢数据的情况是卸载重装（Android 会清掉应用数据），或者换了签名密钥。
+
+## 改了什么
+
+### 1. 手机端回车＝换行，不再是发送
+
+原版 `<textarea>` 的 `Enter` 直接调用发送，手机上又没有 Shift 键，想在一条消息里换行根本做不到。
+
+| 场景 | 回车 |
+| --- | --- |
+| 手机 / 平板（< 768px） | 插入换行，光标跟到下一行；发送只走右侧按钮 |
+| 桌面 | Enter 发送，Shift+Enter 换行 |
+| 输入法组字中 | 交给输入法，不拦截 |
+
+换行是显式插入到光标位置的（`insertNewline` in `src/components/chatInput/ChatInput.tsx`），
+不是靠 `preventDefault` 后赌浏览器补的那一下，所以光标位置、撤销栈都正常。
+
+### 2. 复制
+
+APK 里 `navigator.clipboard` 在 WebView 中经常被安全策略挡住，失败后 `execCommand` 也不再算用户手势 —— 表现就是「点了复制没反应」。
+
+现在三级降级（`src/utils/clipboard.ts`）：
+
+1. 原生壳里走 `@capacitor/clipboard` 原生剪贴板（`src/services/nativeBridge.ts` 挂桥）
+2. 浏览器里走 `navigator.clipboard.writeText`
+3. 最后退到 textarea + `execCommand('copy')`，并保存/恢复用户原有选中范围
+
+### 3. 流畅度
+
+| 改动 | 位置 | 原因 |
+| --- | --- | --- |
+| 流式增量最多 100ms 提交一次 | `store.ts` `scheduleFlush` | 原来每个 SSE 事件都触发一次整篇 Markdown 重解析 |
+| 流式 Markdown 节流上限 2000ms → 700ms | `useThrottleMarkdownRender.ts` | 原值在慢机上等于「半分钟才动一下」 |
+| 内容明显变短时立即渲染 | 同上 | 切分支 / 重新生成不必再等节流窗口 |
+| 代码块流式期间不再跑 Prism 高亮 | `CodeBlock.tsx` | 大代码块每帧重新高亮是流式卡顿的主要来源 |
+| 长会话窗口化：默认只渲染最近 30 条，上滚自动展开 | `MessageList.tsx` | 几百条消息全量渲染是首屏和滚动卡顿的根因 |
+| 手机端关掉 shimmer 文字渐变、输入框投影 | `global.css` | 低端机每帧重绘整块区域 |
+| `prefers-reduced-motion` 下关闭动画/过渡 | 同上 | 省电模式下的合成压力 |
+
+### 4. 打包
+
+- Capacitor 7 壳，前端静态资源进 APK，离线也能开界面（对话仍需联网）
+- `appId`：`io.github.huotian.dschat`，`minSdk 23` / `targetSdk 35`
+- Android 工程在 `android/`，已锁定 `buildToolsVersion 35.0.0`
+
+## 自己构建
+
+前端：
 
 ```sh
-git clone https://github.com/deepseek-ai/chat-demo.git
-cd chat-demo
 pnpm install
-pnpm dev
+pnpm build          # macOS / Linux
+# Windows 等价：node node_modules/@rspack/cli/bin/rspack.js build -c rspack.config.ts
 ```
 
-Open http://localhost:8090.
+> 注：Windows 上 `pnpm build` 里的 `rm -rf dist` 跑不起来，直接调 rspack 即可。
+> 另外本仓 `pnpm-workspace.yaml` 固定了 `nodeLinker: hoisted`，否则 `@rspack/binding` 在 Windows 下解析不到。
 
-To build the static site:
+APK：
 
 ```sh
-pnpm build
+npx cap sync android
+cd android
+./gradlew assembleRelease
 ```
 
-The output is written to `dist/`. Deploy it to a static web server or open `dist/index.html` directly. Opening the file directly requires browser support for storage on `file://` pages and an API service that permits their cross-origin requests.
+签名通过环境变量提供（不把密钥写进仓库）：
 
-## Features
+```sh
+DSCHAT_KEYSTORE=/path/release.jks \
+DSCHAT_KEYSTORE_PASSWORD=*** \
+DSCHAT_KEY_ALIAS=dschat \
+DSCHAT_KEY_PASSWORD=*** \
+./gradlew assembleRelease
+```
 
-- Multiple conversations with automatic titles, renaming, and deletion; edit prompts, regenerate replies, and switch between message branches.
-- Streaming replies, deep thinking, smart search, link reading, and source citations; stop generation or continue eligible replies.
-- Upload, paste, or drag and drop attachments; use voice input and read replies aloud. A live audio spectrum appears in the first row of the input area while recording on mobile.
-- Markdown, syntax highlighting, KaTeX math, and Mermaid diagrams.
-- Simplified Chinese and English, light and dark themes, mobile layouts, location settings, and chat history import and export.
+产物：`android/app/build/outputs/apk/release/app-release.apk`
 
-## Data and storage
-
-Your API key and settings are stored in the browser's localStorage. Conversations and original attachments are stored in IndexedDB. Local data is isolated by browser profile and site origin. Sending messages, uploading attachments, and using speech features sends the relevant content to the configured API service.
-
-History import and export in Settings use ZIP archives. After confirmation and successful validation, importing replaces all local conversations and attachments. Exports include conversations and locally available original images, but exclude API keys, settings, and original non-image attachments. See the [history import/export documentation (Chinese)](src/services/chat/history/README.md) for the archive format and preservation details.
-
-Settings → Data → Delete all chats clears all local conversations, original attachments, and unsent drafts after confirmation. It stops ongoing replies and returns to a new chat. Your API key and settings are preserved; files already uploaded to the API service are not deleted.
-
-## Development
-
-| Command       | Description                  |
-| ------------- | ---------------------------- |
-| `pnpm dev`    | Start the development server |
-| `pnpm build`  | Build into `dist/`           |
-| `pnpm type`   | Run TypeScript type checks   |
-| `pnpm lint`   | Lint with oxlint             |
-| `pnpm format` | Format with oxfmt            |
-
-[rspack.config.ts](rspack.config.ts) uses `https://api.deepseek.com` by default. Use `createConfig({ apiOrigin, devServer })` to customize the API origin and development server proxy.
-
-Chat uses `deepseek-flash` by default through Anthropic-compatible Messages / Files APIs. Speech features use ASR / TTS endpoints. Requests include extensions for search, link reading, titles, and `latest_reminder`, so the configured service must support the corresponding capabilities. Supported attachment formats are determined by server-side validation.
+## 目录
 
 ```text
-src/
-  app/                 Application layout, themes, and global styles
-  components/          Chat, settings, Markdown, and other UI components
-  i18n/                English and Chinese translations
-  services/
-    api/               API requests, SSE, and protocol types
-    chat/              Conversations, message branches, storage, and history import/export
-    markdown/          Markdown parsing, syntax highlighting, and diagrams
-    speech/            Audio recording and read-aloud playback
-  utils/               Shared utilities
+src/                前端源码（上游结构，改动见上表）
+android/            Capacitor Android 工程
+dist/               构建后的静态产物
+deepseek-chat-demo.apk  已签名安装包
 ```
 
-## License
+## 许可
 
-[MIT](LICENSE). The build copies the license to `dist/LICENSE`; include it when distributing the app. Third-party dependencies are subject to their own licenses.
+上游 MIT，见 `LICENSE`。APK 内也保留了该文件。
