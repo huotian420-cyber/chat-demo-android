@@ -22,15 +22,23 @@ export const installNativeBridge = () => {
   ;(globalThis as { CapacitorNative?: unknown }).CapacitorNative = {
     isNative: () => true,
     Filesystem: {
-      writeFile: (options: { path: string; data: string; directory: string; recursive?: boolean }) =>
+      writeFile: (options: {
+        path: string
+        data: string
+        directory: string
+        recursive?: boolean
+      }) =>
         Filesystem.writeFile({
           path: options.path,
           data: options.data,
-          directory: Directory.Cache,
+          directory: options.directory === 'CACHE' ? Directory.Cache : Directory.ExternalStorage,
           recursive: options.recursive,
         }),
-      getUri: (options: { path: string }) =>
-        Filesystem.getUri({ path: options.path, directory: Directory.Cache }),
+      getUri: (options: { path: string; directory: string }) =>
+        Filesystem.getUri({
+          path: options.path,
+          directory: options.directory === 'CACHE' ? Directory.Cache : Directory.ExternalStorage,
+        }),
     },
     Share: {
       share: (options: { title?: string; url?: string; dialogTitle?: string }) =>

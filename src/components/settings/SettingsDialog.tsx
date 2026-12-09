@@ -576,13 +576,21 @@ const ExportHistory = ({ disabled }: { disabled: boolean }) => {
     setStatus(null)
     try {
       const { name, blob } = await exportHistory()
-      // 原生壳里 <a download> 不生效，走 文件 + 系统分享 面板
+      // 原生壳里 <a download> 不生效，写文件 + 系统分享面板
       const result = await saveExportFile(name, blob)
       setStatus({
         key: result === 'shared' ? 'historyExportedToShare' : 'historyExported',
       })
     } catch (error) {
-      setStatus(errorStatus('historyExportFailed', error))
+      // 原生的写文件/编码失败给明确文案，其余（打包、读取 IndexedDB）走通用原因
+      const message = error instanceof Error ? error.message : ''
+      setStatus(
+        message === 'EXPORT_WRITE_FAILED'
+          ? { key: 'historyExportWriteFailed', error: true }
+          : message === 'EXPORT_ENCODE_FAILED'
+            ? { key: 'historyExportEncodeFailed', error: true }
+            : errorStatus('historyExportFailed', error)
+      )
     } finally {
       setBusy(false)
     }

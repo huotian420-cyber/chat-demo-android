@@ -5,7 +5,7 @@
 
 - 上游版本：`chat-demo` v0.1.4（commit `cdf9617`）
 - 本仓产物：`dist/`（静态站点，可直接打开 `dist/index.html`）+ `deepseek-chat-demo.apk`
-- APK：`versionCode 3` / `versionName 1.2`，包名 `io.github.huotian.dschat`
+- APK：`versionCode 4` / `versionName 1.3`，包名 `io.github.huotian.dschat`
 - 首次使用：打开后在「设置」里填 DeepSeek API Key。数据（会话、附件、设置）只存在本机。
 
 ## 升级不会丢聊天记录
@@ -52,10 +52,12 @@ APK 里 `navigator.clipboard` 在 WebView 中经常被安全策略挡住，失�
 
 现在（`src/utils/saveFile.ts`）：
 
-- **APK 里**：ZIP 写到应用缓存目录，再唤起系统分享面板（存到文件 / 发给自己 / 传网盘都行），状态栏显示「已生成，请选择保存位置或分享」
+- **APK 里**：ZIP 以 **768KB 分段** 写成 base64 逐段写文件（首段 `writeFile`、其后 `appendFile`），
+  再唤起系统分享面板。整块 base64 一次性跨桥会在低端机上 OOM 直接闪退，所以必须分段。
+  写入顺序：先写缓存目录（分享面板要读它），再尽力写一份到公共「下载」目录，用户在「文件」里能直接找到。
 - **浏览器里**：仍是原来的 `<a download>`
 
-用到的插件：`@capacitor/filesystem`（Cache 目录，不需要存储权限）+ `@capacitor/share`。
+用到的插件：`@capacitor/filesystem`、`@capacitor/share`。
 
 ### 4. 流畅度
 
