@@ -119,10 +119,8 @@ export const zh = {
   historyExportDescription:
     '包含所有历史对话及本地图片原件；其他附件仅保留文件信息，不包含 API Key。',
   exportAllDownload: '下载',
-  historyExported: '已保存到「下载」目录',
-  historyExportedToShare: '已生成，请选择保存位置或分享',
-  historyExportWriteFailed: '导出失败：无法写入文件，请检查存储空间',
-  historyExportEncodeFailed: '导出失败：数据太大，请先清理部分对话再试',
+  historyExported: '已保存',
+  historyExportWriteFailed: '导出失败：写入文件出错，请换个位置再试',
   deleteAllSessions: '删除所有对话',
   deleteAllSessionsModalTitle: '删除后，所有对话都将被清空且无法找回',
   deleteAllSessionsModalDescription: '本地保存的附件及未发送的草稿也将被删除。',

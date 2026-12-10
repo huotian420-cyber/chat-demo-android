@@ -5,7 +5,7 @@
 
 - 上游版本：`chat-demo` v0.1.4（commit `cdf9617`）
 - 本仓产物：`dist/`（静态站点，可直接打开 `dist/index.html`）+ `deepseek-chat-demo.apk`
-- APK：`versionCode 4` / `versionName 1.3`，包名 `io.github.huotian.dschat`
+- APK：`versionCode 5` / `versionName 1.4`，包名 `io.github.huotian.dschat`
 - 首次使用：打开后在「设置」里填 DeepSeek API Key。数据（会话、附件、设置）只存在本机。
 
 ## 升级不会丢聊天记录
@@ -50,14 +50,14 @@ APK 里 `navigator.clipboard` 在 WebView 中经常被安全策略挡住，失�
 
 和复制同因：WebView 里 `<a download>` 对 `blob:` URL 基本不生效，且没有下载管理器接管 —— 点了没反应。
 
-现在（`src/utils/saveFile.ts`）：
+现在（`src/utils/saveFile.ts` + 自写原生插件 `ExportFilePlugin`）：
 
-- **APK 里**：ZIP 以 **768KB 分段** 写成 base64 逐段写文件（首段 `writeFile`、其后 `appendFile`），
-  再唤起系统分享面板。整块 base64 一次性跨桥会在低端机上 OOM 直接闪退，所以必须分段。
-  写入顺序：先写缓存目录（分享面板要读它），再尽力写一份到公共「下载」目录，用户在「文件」里能直接找到。
+- **APK 里**：走系统 SAF「保存到…」对话框，用户自己选目录。**不需要任何存储权限** ——
+  这也正是它能在 Android 10+ 分区存储、11+ 收紧 `/sdcard` 写权限之后仍然可用的原因。
+  写入分段（768KB）走原生 `OutputStream`，不经 base64 整块跨桥，避免低端机 OOM。
 - **浏览器里**：仍是原来的 `<a download>`
 
-用到的插件：`@capacitor/filesystem`、`@capacitor/share`。
+APK 的权限清单只有 `INTERNET`（见 `aapt dump permissions`），没有任何存储权限。
 
 ### 4. 流畅度
 
@@ -115,6 +115,8 @@ DSCHAT_KEY_PASSWORD=*** \
 ```text
 src/                前端源码（上游结构，改动见上表）
 android/            Capacitor Android 工程
+  app/src/main/java/io/github/huotian/dschat/
+    ExportFilePlugin.java   SAF 保存文件的原生插件（不申请存储权限）
 dist/               构建后的静态产物
 deepseek-chat-demo.apk  已签名安装包
 ```

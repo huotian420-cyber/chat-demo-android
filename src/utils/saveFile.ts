@@ -1,45 +1,28 @@
 /**
  * 导出文件的保存方式。
  *
- * WebView（APK）里 `<a download>` 点击什么都不发生：`blob:` URL 的下载在 Android WebView 中不被支持，
- * 也没有下载管理器接管。所以原生壳里改成：把字节写进文件 → 唤起系统分享面板。
+ * 浏览器：`<a download>`。
+ * APK：走 SAF（系统「保存到…」对话框）——**不需要任何存储权限**，用户自己选目录，
+ * 存完在「文件」里必然找得到。Android 10+ 的分区存储和 11+ 关闭的 /sdcard 写权限都不影响 SAF。
  *
- * **为什么分段写**：Capacitor 的 Filesystem 只接受字符串，且必须整块 base64。
- * 整个 ZIP 一次性转成 base64 再跨桥传给原生层，等于在 JS 堆里再复制 1.33 份，
- * 低端机上直接 OOM（表现就是点导出整个 App 闪退）。这里按 768KB 切片逐段 append，
- * 单次跨桥的字符串始终很小。切片长度取 3 的倍数，保证每段 base64 无填充、可直接拼接。
+ * 大文件必须分段过桥：WebView → 原生的字符串参数是整块传的，一次性递几 MB 的 base64
+ * 会在低端机上 OOM（v1.2 就是这样闪退的）。所以走 begin / appendChunk / endExport。
  */
 
-type SaveResult = 'downloaded' | 'shared'
+type SaveResult = 'downloaded' | 'saved' | 'cancelled'
 
-type NativeFs = {
-  writeFile: (options: {
-    path: string
-    data: string
-    directory: string
-    recursive?: boolean
-  }) => Promise<unknown>
-  appendFile: (options: {
-    path: string
-    data: string
-    directory: string
-  }) => Promise<unknown>
-  getUri: (options: { path: string; directory: string }) => Promise<{ uri: string }>
-}
-
-type NativeShare = {
-  share: (options: {
-    title?: string
-    url?: string
-    files?: string[]
-    dialogTitle?: string
-  }) => Promise<unknown>
+type ExportFileApi = {
+  beginExport: (options: {
+    fileName: string
+    mimeType?: string
+  }) => Promise<{ id: string; uri: string }>
+  appendChunk: (options: { id: string; data: string }) => Promise<void>
+  endExport: (options: { id: string }) => Promise<void>
 }
 
 type NativeBridge = {
   isNative: () => boolean
-  Filesystem: NativeFs
-  Share: NativeShare
+  ExportFile?: ExportFileApi
 }
 
 /** 每段明文字节数：3 的倍数，768KB */
@@ -73,58 +56,41 @@ const downloadInBrowser = (name: string, blob: Blob) => {
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
-/** 分段写入：首段建文件，之后 append；每段都是独立的合法 base64 */
-const writeChunked = async (
-  fs: NativeFs,
-  path: string,
-  blob: Blob,
-  directory: string
-): Promise<void> => {
+/** 逐段把 Blob 送进原生层写入的文件流 */
+const streamToNative = async (api: ExportFileApi, name: string, blob: Blob): Promise<void> => {
+  const { id } = await api.beginExport({ fileName: name, mimeType: 'application/zip' })
   let offset = 0
-  let first = true
-  while (offset < blob.size || first) {
-    const slice = blob.slice(offset, Math.min(offset + CHUNK_BYTES, blob.size))
-    const data = await readSliceAsBase64(slice)
-    if (first) {
-      await fs.writeFile({ path, data, directory, recursive: true })
-      first = false
-    } else {
-      await fs.appendFile({ path, data, directory })
+  try {
+    while (offset < blob.size) {
+      const slice = blob.slice(offset, Math.min(offset + CHUNK_BYTES, blob.size))
+      await api.appendChunk({ id, data: await readSliceAsBase64(slice) })
+      offset += CHUNK_BYTES
     }
-    offset += CHUNK_BYTES
-    if (blob.size === 0) {
-      break
-    }
+  } catch (error) {
+    // 中途失败要把流关掉，否则原生侧句柄泄漏
+    await api.endExport({ id }).catch(() => {})
+    throw error
   }
+  await api.endExport({ id })
 }
 
 export const saveExportFile = async (name: string, blob: Blob): Promise<SaveResult> => {
   const bridge = getBridge()
-  if (!bridge?.isNative()) {
+  const api = bridge?.isNative() ? bridge.ExportFile : null
+  if (!api) {
     downloadInBrowser(name, blob)
     return 'downloaded'
   }
 
-  // 1) 先写缓存目录 —— FileProvider 已声明 cache-path，分享面板能直接读它
   try {
-    await writeChunked(bridge.Filesystem, name, blob, 'CACHE')
-  } catch {
-    throw new Error('EXPORT_WRITE_FAILED')
-  }
-
-  // 2) 再尽力写一份到公共下载目录，用户在「文件」里能直接找到；失败不影响结果
-  try {
-    await writeChunked(bridge.Filesystem, name, blob, 'EXTERNAL_STORAGE')
-  } catch {
-    // 没有存储权限或不可用，忽略
-  }
-
-  // 3) 分享缓存目录里的那份；用户取消或没有可分享的应用都不算失败
-  try {
-    const { uri } = await bridge.Filesystem.getUri({ path: name, directory: 'CACHE' })
-    await bridge.Share.share({ title: name, url: uri, dialogTitle: name })
-    return 'shared'
-  } catch {
-    return 'downloaded'
+    await streamToNative(api, name, blob)
+    return 'saved'
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    // 用户在系统「保存到…」对话框里点了取消：不是失败
+    if (/cancel/i.test(message)) {
+      return 'cancelled'
+    }
+    throw new Error('EXPORT_SAVE_FAILED')
   }
 }

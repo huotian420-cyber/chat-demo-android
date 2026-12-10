@@ -1,14 +1,25 @@
-import { Capacitor } from '@capacitor/core'
+import { Capacitor, registerPlugin } from '@capacitor/core'
 import { Clipboard } from '@capacitor/clipboard'
-import { Filesystem, Directory } from '@capacitor/filesystem'
-import { Share } from '@capacitor/share'
 
 /**
- * 把 Capacitor 原生能力挂到 globalThis，供纯 web 代码（如 utils/clipboard、utils/saveFile）走原生实现。
+ * 把 Capacitor 原生能力挂到 globalThis，供纯 web 代码（utils/clipboard、utils/saveFile）走原生实现。
  *
  * 只有 APK 里才装；浏览器里不装，web 端行为不变。
  * 这样这些工具模块不用直接依赖插件包，纯 web 构建也能跑。
  */
+
+type ExportFilePluginType = {
+  beginExport: (options: {
+    fileName: string
+    mimeType?: string
+  }) => Promise<{ id: string; uri: string }>
+  appendChunk: (options: { id: string; data: string }) => Promise<void>
+  endExport: (options: { id: string }) => Promise<void>
+}
+
+/** 自己写的原生插件：android/app/src/main/java/io/github/huotian/dschat/ExportFilePlugin.java */
+const ExportFile = registerPlugin<ExportFilePluginType>('ExportFile')
+
 export const installNativeBridge = () => {
   if (!Capacitor.isNativePlatform()) {
     return
@@ -21,28 +32,11 @@ export const installNativeBridge = () => {
   }
   ;(globalThis as { CapacitorNative?: unknown }).CapacitorNative = {
     isNative: () => true,
-    Filesystem: {
-      writeFile: (options: {
-        path: string
-        data: string
-        directory: string
-        recursive?: boolean
-      }) =>
-        Filesystem.writeFile({
-          path: options.path,
-          data: options.data,
-          directory: options.directory === 'CACHE' ? Directory.Cache : Directory.ExternalStorage,
-          recursive: options.recursive,
-        }),
-      getUri: (options: { path: string; directory: string }) =>
-        Filesystem.getUri({
-          path: options.path,
-          directory: options.directory === 'CACHE' ? Directory.Cache : Directory.ExternalStorage,
-        }),
-    },
-    Share: {
-      share: (options: { title?: string; url?: string; dialogTitle?: string }) =>
-        Share.share(options),
+    ExportFile: {
+      beginExport: (options: { fileName: string; mimeType?: string }) =>
+        ExportFile.beginExport(options),
+      appendChunk: (options: { id: string; data: string }) => ExportFile.appendChunk(options),
+      endExport: (options: { id: string }) => ExportFile.endExport(options),
     },
   }
 }

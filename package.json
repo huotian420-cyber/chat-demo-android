@@ -14,8 +14,6 @@
   },
   "dependencies": {
     "@capacitor/clipboard": "^7.0.4",
-    "@capacitor/filesystem": "^7.1.9",
-    "@capacitor/share": "^7.0.4",
     "@types/katex": "^0.16.5",
     "@types/mdast": "~4.0.3",
     "@types/prismjs": "^1.26.1",
