@@ -3,7 +3,12 @@ import { getAbortReason, throwIfAborted } from '../../utils/abort.js'
 import { createId } from '../../utils/id.js'
 import { ApiError, streamMessage } from '../api/client.js'
 import type { ChatModel, CreateMessageRequest } from '../api/types.js'
-import { extractFileIds, getFileErrorCode, isRetryableApiError } from '../api/errors.js'
+import {
+  extractFileIds,
+  getFileErrorCode,
+  isContextLengthError,
+  isRetryableApiError,
+} from '../api/errors.js'
 import {
   cancelUpload,
   checkImageFileIds,
@@ -27,6 +32,7 @@ import {
   activeHistoryAfter,
   extractMemories,
   historyAfterMessage,
+  localSummary,
   planCompaction,
   summarizeRounds,
   type ContextConfig,
@@ -1047,13 +1053,36 @@ const compactIfNeeded = async (
     if (signal.aborted) {
       throw error
     }
-    showToast({ key: 'contextCompactionFailed', type: 'error' })
-    return { history: active, summary: previousSummary, compacted: false }
+    // 模型摘要失败（含上下文已超窗口、请求发不出去）：退回本地截断，保证本轮能发出去
+    const throughMessageId = plan.throughMessageId
+    const summary = localSummary(plan.rounds, previousSummary)
+    updateSession(sessionId, (current) => ({
+      ...current,
+      compaction: {
+        summary,
+        throughMessageId,
+        compactedRounds: plan.rounds.length,
+        compactedAt: Date.now(),
+      },
+    }))
+    persist(sessionId)
+    showToast({
+      key: 'contextCompactedLocal',
+      params: { rounds: plan.rounds.length },
+    })
+    return {
+      history: historyAfterMessage(active, throughMessageId),
+      summary,
+      compacted: true,
+    }
   }
 }
 
 /** 手动压缩：把当前会话较早的轮次压成摘要（设置页或上下文条按钮触发） */
-export const compactSession = async (sessionId: string): Promise<boolean> => {
+export const compactSession = async (
+  sessionId: string,
+  options: { retainRatio?: number; preferLocal?: boolean } = {}
+): Promise<boolean> => {
   const session = getSession(sessionId)
   if (!session || getStreamController(sessionId) || get().importingHistory) {
     return false
@@ -1065,25 +1094,17 @@ export const compactSession = async (sessionId: string): Promise<boolean> => {
     session.compaction
   )
   const config = contextConfig()
-  // 手动压缩：保留最近 25% 窗口的原文，其余全部压掉
+  // 手动压缩：默认保留最近 25% 窗口的原文，其余全部压掉
   const plan = planCompaction(active, undefined, undefined, previousSummary, {
     ...config,
     thresholdRatio: 0,
-    retainRatio: 0.25,
+    retainRatio: options.retainRatio ?? 0.25,
   })
   if (plan.rounds.length === 0 || !plan.throughMessageId) {
     return false
   }
-  const controller = new AbortController()
-  try {
-    const summary = await summarizeRounds({
-      apiKey: settings.apiKey ?? '',
-      model: MODEL,
-      previousSummary,
-      rounds: plan.rounds,
-      signal: controller.signal,
-    })
-    const throughMessageId = plan.throughMessageId
+  const throughMessageId = plan.throughMessageId
+  const apply = (summary: string) => {
     updateSession(sessionId, (current) => ({
       ...current,
       compaction: {
@@ -1094,6 +1115,27 @@ export const compactSession = async (sessionId: string): Promise<boolean> => {
       },
     }))
     persist(sessionId)
+  }
+  // 本地兜底：不发任何请求，纯截断。上下文已爆时这是唯一一定能成功的路径。
+  if (options.preferLocal) {
+    const summary = localSummary(plan.rounds, previousSummary)
+    apply(summary)
+    showToast({
+      key: 'contextCompactedLocal',
+      params: { rounds: plan.rounds.length },
+    })
+    return true
+  }
+  const controller = new AbortController()
+  try {
+    const summary = await summarizeRounds({
+      apiKey: settings.apiKey ?? '',
+      model: MODEL,
+      previousSummary,
+      rounds: plan.rounds,
+      signal: controller.signal,
+    })
+    apply(summary)
     const memories = await extractMemories(summary, settings.apiKey ?? '', MODEL, controller.signal)
     if (memories.length > 0) {
       addMemories(memories)
@@ -1104,8 +1146,13 @@ export const compactSession = async (sessionId: string): Promise<boolean> => {
     })
     return true
   } catch {
-    showToast({ key: 'contextCompactionFailed', type: 'error' })
-    return false
+    // 模型摘要失败（含上下文已超窗口、请求发不出去）：退回本地截断，保证压缩总能完成
+    apply(localSummary(plan.rounds, previousSummary))
+    showToast({
+      key: 'contextCompactedLocal',
+      params: { rounds: plan.rounds.length },
+    })
+    return true
   }
 }
 
@@ -1121,6 +1168,44 @@ export const clearCompaction = (sessionId: string) => {
     return next
   })
   persist(sessionId)
+}
+
+/**
+ * 上下文已经超窗口、自动压缩也没能触发时（例如用户关了自动压缩、或估算偏小低估了 token）
+ * 的应急压缩：不再调用模型（请求本身发不出去），直接本地截断早期轮次。
+ * 只保留最近 15% 窗口的原文，返回压缩后要发送的历史与摘要。
+ */
+const emergencyCompact = (
+  sessionId: string,
+  history: Message[],
+  previousSummary: string | undefined
+): { history: Message[]; summary?: string; compacted: boolean } => {
+  const active = activeHistoryAfter(history, getSession(sessionId)?.compaction).history
+  const plan = planCompaction(active, undefined, undefined, previousSummary, {
+    ...contextConfig(),
+    thresholdRatio: 0,
+    retainRatio: 0.15,
+  })
+  if (plan.rounds.length === 0 || !plan.throughMessageId) {
+    return { history: active, summary: previousSummary, compacted: false }
+  }
+  const summary = localSummary(plan.rounds, previousSummary)
+  const throughMessageId = plan.throughMessageId
+  updateSession(sessionId, (session) => ({
+    ...session,
+    compaction: {
+      summary,
+      throughMessageId,
+      compactedRounds: plan.rounds.length,
+      compactedAt: Date.now(),
+    },
+  }))
+  persist(sessionId)
+  showToast({
+    key: 'contextCompactedLocal',
+    params: { rounds: plan.rounds.length },
+  })
+  return { history: historyAfterMessage(active, throughMessageId), summary, compacted: true }
 }
 
 /** 重传前的退避等待；停止生成时立即返回，由调用方按已停止收尾 */
@@ -1176,6 +1261,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
   streamFlushes.set(sessionId, flush)
 
   try {
+    let emergencyTried = false
     for (let attempt = 0; ; attempt += 1) {
       /** 附件补齐前出错属于上传失败，请求还没有发出 */
       let preparing = true
@@ -1275,6 +1361,27 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
             break
           }
           continue
+        }
+        // 上下文超限（400/413）：本地截断早期轮次后重发一次。用户可能关了自动压缩，
+        // 或估算比服务端实际计费小，所以这里不依赖估算，服务端说了算。
+        if (
+          isContextLengthError(error) &&
+          !emergencyTried &&
+          !receivedContent &&
+          !controller.signal.aborted
+        ) {
+          emergencyTried = true
+          const session = getSession(sessionId)
+          if (session) {
+            const visible = getVisibleMessages(session)
+            const previous = session.compaction?.summary
+            const next = emergencyCompact(sessionId, visible, previous)
+            if (next.compacted) {
+              reply = { ...reply, status: 'pending', error: undefined, blocks: reply.blocks }
+              updateReply(sessionId, reply)
+              continue
+            }
+          }
         }
         if (error instanceof ApiError && error.kind === 'interrupted' && reply.stopReason) {
           // 已收到 message_delta 的结束原因，只是缺了结尾的 message_stop

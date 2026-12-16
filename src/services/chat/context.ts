@@ -227,14 +227,17 @@ const formatRound = ([user, reply]: [UserMessage, AssistantMessage]): string => 
   return `用户：${user.content || '（无文字）'}${files}\n助手：${getReplyText(reply) || '（无文本回答）'}`
 }
 
-const chunkRounds = (rounds: [UserMessage, AssistantMessage][]): string[] => {
+const chunkRounds = (
+  rounds: [UserMessage, AssistantMessage][],
+  maxChunkTokens = MAX_CHUNK_TOKENS
+): string[] => {
   const chunks: string[] = []
   let current = ''
   let currentTokens = 0
   for (const round of rounds) {
     const text = truncate(formatRound(round), MAX_ROUND_CHARS)
     const cost = estimateTextTokens(text)
-    if (current && currentTokens + cost > MAX_CHUNK_TOKENS) {
+    if (current && currentTokens + cost > maxChunkTokens) {
       chunks.push(current)
       current = ''
       currentTokens = 0
@@ -254,6 +257,50 @@ export type SummarizeOptions = {
   previousSummary?: string
   rounds: [UserMessage, AssistantMessage][]
   signal: AbortSignal
+  /** 单次摘要请求的目标 token 上限；撞上下文上限时会在内部对半拆小重试 */
+  maxChunkTokens?: number
+}
+
+/**
+ * 摘要请求撞上上下文上限（或其它失败）时，把这一块对半拆开分别摘要再合并。
+ * 上下文已经爆掉时，整段摘要请求本身就发不出去 —— 必须能自动縮小到可发送的粒度。
+ */
+const summarizeChunk = async (
+  apiKey: string,
+  model: ChatModel,
+  chunk: string,
+  signal: AbortSignal,
+  depth = 0
+): Promise<string> => {
+  try {
+    return await runCompletion(apiKey, model, SUMMARY_SYSTEM, `【需要压缩的对话】\n${chunk}`, signal)
+  } catch (error) {
+    if (signal.aborted || depth >= 4) {
+      throw error
+    }
+    // 鉴权/余额类错误拆小也没用，直接抛给上层走本地压缩
+    const status = (error as { status?: number }).status
+    if (status === 401 || status === 402 || status === 403) {
+      throw error
+    }
+    // 对半拆：按行切，避免切断某一条消息的中间
+    const lines = chunk.split('\n')
+    if (lines.length < 4) {
+      throw error
+    }
+    const mid = Math.floor(lines.length / 2)
+    const [head, tail] = [
+      await summarizeChunk(apiKey, model, lines.slice(0, mid).join('\n'), signal, depth + 1),
+      await summarizeChunk(apiKey, model, lines.slice(mid).join('\n'), signal, depth + 1),
+    ]
+    return runCompletion(
+      apiKey,
+      model,
+      SUMMARY_SYSTEM,
+      `【摘要 A】\n${head}\n\n【摘要 B】\n${tail}\n\n请把以上两段合并成一份完整摘要。`,
+      signal
+    )
+  }
 }
 
 /** 把较早的对话轮次压成摘要；超长时按 10 万 token 分段再合并 */
@@ -263,13 +310,12 @@ export const summarizeRounds = async ({
   previousSummary,
   rounds,
   signal,
+  maxChunkTokens = MAX_CHUNK_TOKENS,
 }: SummarizeOptions): Promise<string> => {
-  const chunks = chunkRounds(rounds)
+  const chunks = chunkRounds(rounds, maxChunkTokens)
   const parts: string[] = []
   for (const chunk of chunks) {
-    parts.push(
-      await runCompletion(apiKey, model, SUMMARY_SYSTEM, `【需要压缩的对话】\n${chunk}`, signal)
-    )
+    parts.push(await summarizeChunk(apiKey, model, chunk, signal))
   }
   if (parts.length === 1 && !previousSummary) {
     return parts[0]
@@ -284,8 +330,39 @@ export const summarizeRounds = async ({
   return runCompletion(apiKey, model, SUMMARY_SYSTEM, mergePrompt, signal)
 }
 
-/** 从摘要里提取长期记忆条目；解析失败返回空数组，不影响对话 */
-export const extractMemories = async (
+/**
+ * 本地兜底摘要：不调用模型，纯文本截断。
+ * 上下文已经超出窗口时，连摘要请求都可能发不出去；这时至少给出一份可用的骨架，
+ * 保证「压缩」永远能成功，不会把用户卡死。
+ */
+export const localSummary = (
+  rounds: [UserMessage, AssistantMessage][],
+  previousSummary?: string
+): string => {
+  const MAX_USER_CHARS = 300
+  const MAX_REPLY_CHARS = 200
+  const MAX_TOTAL_CHARS = 20_000
+  const lines: string[] = []
+  if (previousSummary) {
+    lines.push('【此前摘要】', truncate(previousSummary, 4000), '')
+  }
+  lines.push('【更早对话（本地压缩，未经模型总结）】')
+  for (const [user, reply] of rounds) {
+    const question = truncate((user.content || '（无文字）').replace(/\s+/g, ' '), MAX_USER_CHARS)
+    const answer = truncate(getReplyText(reply).replace(/\s+/g, ' '), MAX_REPLY_CHARS)
+    lines.push(`- 用户：${question}`)
+    if (answer) {
+      lines.push(`  助手：${answer}`)
+    }
+    if (lines.join('\n').length > MAX_TOTAL_CHARS) {
+      lines.push('…（更早内容已省略）')
+      break
+    }
+  }
+  return lines.join('\n')
+}
+
+/** 从摘要里提取长期记忆条目；解析失败返回空数组，不影响对话 */export const extractMemories = async (
   summary: string,
   apiKey: string,
   model: ChatModel,

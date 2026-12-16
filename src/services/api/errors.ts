@@ -11,7 +11,19 @@ export type ApiErrorCondition =
   | 'rateLimited'
   | 'serverBusy'
   | 'network'
+  /** 请求超出模型上下文窗口（400 + 明确文案），可压缩后重试 */
+  | 'contextLength'
   | 'other'
+
+/** 上下文超限的 400 文案：不同兼容层措辞不一样，按关键词识别 */
+const CONTEXT_ERROR_PATTERN =
+  /context (length|window)|maximum context|too many tokens|prompt is too long|input length|exceed.*context|上下文.{0,6}(超|过长|上限)|token.{0,8}(超|上限)/i
+
+/** 400 是否是「上下文超限」这一类（含中转站改写过的文案） */
+export const isContextLengthError = (error: unknown): boolean =>
+  error instanceof ApiError &&
+  (error.status === 413 || error.status === 400) &&
+  CONTEXT_ERROR_PATTERN.test(error.message)
 
 /** 按 HTTP 状态码归类；没有状态码（请求没到达服务端）时按网络问题处理 */
 export const classifyStatus = (status: number | undefined): ApiErrorCondition => {
@@ -37,14 +49,16 @@ export const classifyApiError = (error: unknown): ApiErrorCondition => {
   if (!(error instanceof ApiError)) {
     return 'other'
   }
+  if (isContextLengthError(error)) {
+    return 'contextLength'
+  }
   if (error.status === undefined) {
     return error.kind === 'network' ? 'network' : 'other'
   }
   return classifyStatus(error.status)
 }
 
-/** 重试可能成功的情况：网络、限流、服务端繁忙；参数或鉴权类错误重试无用 */
-export const isRetryableApiError = (error: unknown): boolean => {
+/** 重试可能成功的情况：网络、限流、服务端繁忙；参数或鉴权类错误重试无用 */export const isRetryableApiError = (error: unknown): boolean => {
   const condition = classifyApiError(error)
   return (
     !(error instanceof ApiError) ||

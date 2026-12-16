@@ -43,13 +43,13 @@ export const ContextBar = ({
   const compaction = session.compaction
   const disabled = busy || streaming || importingHistory
 
-  const compact = async () => {
+  const compact = async (preferLocal: boolean) => {
     if (disabled) {
       return
     }
     setBusy(true)
     try {
-      await compactSession(session.id)
+      await compactSession(session.id, { preferLocal })
     } finally {
       setBusy(false)
     }
@@ -88,7 +88,7 @@ export const ContextBar = ({
           type="button"
           className={styles.compactButton}
           disabled={disabled}
-          onClick={() => void compact()}
+          onClick={() => void compact(false)}
         >
           {busy ? t('contextCompacting') : t('contextCompactNow')}
         </button>
@@ -116,7 +116,16 @@ export const ContextBar = ({
                 variant="outlined"
                 size="m"
                 disabled={disabled}
-                onClick={() => void compact()}
+                title={t('contextCompactLocalHint')}
+                onClick={() => void compact(true)}
+              >
+                {busy ? t('contextCompacting') : t('contextCompactLocal')}
+              </Button>
+              <Button
+                variant="outlined"
+                size="m"
+                disabled={disabled}
+                onClick={() => void compact(false)}
               >
                 {busy ? t('contextCompacting') : t('contextCompactNow')}
               </Button>
@@ -134,7 +143,7 @@ export const ContextBar = ({
                 <div className={styles.summary}>{compaction.summary}</div>
               </>
             ) : (
-              <div className={styles.hint}>{t('settingsAutoCompactionDescription')}</div>
+              <div className={styles.hint}>{t('contextCompactLocalHint')}</div>
             )}
           </div>
         </Modal>

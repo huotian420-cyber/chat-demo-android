@@ -5,7 +5,7 @@
 
 - 上游版本：`chat-demo` v0.1.4（commit `cdf9617`）
 - 本仓产物：`dist/`（静态站点，可直接打开 `dist/index.html`）+ `deepseek-chat-demo.apk`
-- APK：`versionCode 6` / `versionName 1.5`，包名 `io.github.huotian.dschat`
+- APK：`versionCode 7` / `versionName 1.6`，包名 `io.github.huotian.dschat`
 - 首次使用：打开后在「设置」里填 DeepSeek API Key。数据（会话、附件、设置）只存在本机。
 
 ## 升级不会丢聊天记录
@@ -139,5 +139,6 @@ deepseek-chat-demo.apk  已签名安装包
 ## 许可
 
 上游 MIT，见 `LICENSE`。APK 内也保留了该文件。
+
 
 
