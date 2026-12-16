@@ -54,3 +54,20 @@
     background-color: var(--dsw-alias-interactive-bg-hover);
   }
 }
+
+/* 对话搜索命中定位：短暂高亮目标消息 */
+.highlight {
+  animation: search-hit-flash 1.8s ease-out;
+}
+
+@keyframes search-hit-flash {
+  0%,
+  100% {
+    background-color: transparent;
+  }
+
+  15%,
+  60% {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+  }
+}

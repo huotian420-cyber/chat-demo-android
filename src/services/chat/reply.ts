@@ -265,6 +265,7 @@ const toAssistantParam = (
     } else if (
       block.type === 'server_tool_use' &&
       block.kind === 'read_link' &&
+      !block.local &&
       !unsignedReadLinks.has(block.id)
     ) {
       const { type, id, name, input, kind } = block

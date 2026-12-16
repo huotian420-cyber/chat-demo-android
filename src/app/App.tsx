@@ -24,6 +24,7 @@ import { stopReadAloud } from '../services/speech/readAloud.js'
 import { CollapsedSider } from '../components/sider/CollapsedSider.js'
 import { closeMobileSider } from '../components/sider/mobileSiderState.js'
 import { MobileSider, Sider } from '../components/sider/Sider.js'
+import { ConversationSearchDialog } from '../components/session/ConversationSearchDialog.js'
 import styles from './App.module.css'
 
 export const App = () => {
@@ -133,6 +134,7 @@ export const App = () => {
         <SearchPanel />
       </div>
       <SettingsDialog />
+      <ConversationSearchDialog />
       <Toast />
     </>
   )

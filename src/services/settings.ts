@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import type { TtsVoice } from './api/speech.js'
 import { normalizeLocation, type UserLocation } from './location.js'
+import { readApiBase, writeApiBase } from './apiBase.js'
+import { getDesktopBridge } from './desktop.js'
 
 export type Locale = 'zh-CN' | 'en-US'
 
@@ -21,8 +23,11 @@ type Settings = {
   contextWindow: number
   /** 是否自动压缩早期对话 */
   autoCompaction: boolean
+  /** 自定义 API 地址（留空 = 官方 https://api.deepseek.com） */
+  apiBaseUrl: string
+  /** 搜索模式：local = 桌面端聚合搜索插件，builtin = DeepSeek 官方联网搜索 */
+  searchMode: 'local' | 'builtin'
 }
-
 const KEYS = {
   apiKey: 'chat-demo:api-key',
   locale: 'chat-demo:locale',
@@ -34,6 +39,8 @@ const KEYS = {
   siderCollapsed: 'chat-demo:sider-collapsed',
   contextWindow: 'chat-demo:context-window',
   autoCompaction: 'chat-demo:auto-compaction',
+  apiBaseUrl: 'chat-demo:api-base-url',
+  searchMode: 'chat-demo:search-mode',
 } as const
 
 const read = (key: string) => {
@@ -101,6 +108,15 @@ const initialContextWindow = (): number => {
   return Number.isFinite(saved) && saved >= 32_000 ? saved : DEFAULT_CONTEXT_WINDOW
 }
 
+/** 桌面端默认用本地聚合搜索（修复后的搜索插件）；网页/安卓默认走官方联网搜索 */
+const initialSearchMode = (): 'local' | 'builtin' => {
+  const saved = read(KEYS.searchMode)
+  if (saved === 'local' || saved === 'builtin') {
+    return saved
+  }
+  return getDesktopBridge() ? 'local' : 'builtin'
+}
+
 export const useSettings = create<Settings>(() => ({
   apiKey: read(KEYS.apiKey),
   locale: initialLocale(),
@@ -112,6 +128,8 @@ export const useSettings = create<Settings>(() => ({
   siderCollapsed: read(KEYS.siderCollapsed) === 'true',
   contextWindow: initialContextWindow(),
   autoCompaction: read(KEYS.autoCompaction) !== 'false',
+  apiBaseUrl: readApiBase(),
+  searchMode: initialSearchMode(),
 }))
 
 export const setLocale = (locale: Locale) => {
@@ -164,4 +182,15 @@ export const setContextWindow = (contextWindow: number) => {
 export const setAutoCompaction = (autoCompaction: boolean) => {
   write(KEYS.autoCompaction, String(autoCompaction))
   useSettings.setState({ autoCompaction })
+}
+
+/** 自定义 API 基址：去掉末尾斜杠，留空表示官方地址 */
+export const setApiBaseUrl = (apiBaseUrl: string) => {
+  const apiBase = writeApiBase(apiBaseUrl)
+  useSettings.setState({ apiBaseUrl: apiBase })
+}
+
+export const setSearchMode = (searchMode: 'local' | 'builtin') => {
+  write(KEYS.searchMode, searchMode)
+  useSettings.setState({ searchMode })
 }

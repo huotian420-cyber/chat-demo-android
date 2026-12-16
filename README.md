@@ -6,6 +6,7 @@
 - 上游版本：`chat-demo` v0.1.4（commit `cdf9617`）
 - 本仓产物：`dist/`（静态站点，可直接打开 `dist/index.html`）+ `deepseek-chat-demo.apk`
 - APK：`versionCode 7` / `versionName 1.6`，包名 `io.github.huotian.dschat`
+- Windows 版：`desktop/`（Electron 壳 + 本地聚合搜索 + 对话记录搜索），发布在 [Releases](https://github.com/huotian420-cyber/chat-demo-android/releases)（`win-v1.0`，解压运行 `DeepSeekChat.exe`）
 - 首次使用：打开后在「设置」里填 DeepSeek API Key。数据（会话、附件、设置）只存在本机。
 
 ## 升级不会丢聊天记录
@@ -87,7 +88,6 @@ APK 的权限清单只有 `INTERNET`（见 `aapt dump permissions`），没有�
 token 估算偏保守（CJK 按 1 字 1 token、英文 4 字符 1 token），宁可早压缩也不撞上限。
 
 ### 6. 打包
-
 - Capacitor 7 壳，前端静态资源进 APK，离线也能开界面（对话仍需联网）
 - `appId`：`io.github.huotian.dschat`，`minSdk 23` / `targetSdk 35`
 - Android 工程在 `android/`，已锁定 `buildToolsVersion 35.0.0`
@@ -125,6 +125,21 @@ DSCHAT_KEY_PASSWORD=*** \
 
 产物：`android/app/build/outputs/apk/release/app-release.apk`
 
+## Windows 版（desktop/）
+
+Electron 壳，复用同一套前端源码，多了两块：
+
+- **本地聚合搜索**：把修复后的 `@240xu/dsh-websearch`（2.45.10 + trust.js 的 503 判定补丁）搬进主进程，
+  16 个后端（Exa/Parallel/DuckDuckGo/SearXNG 免 Key，Brave/Tavily/Serper/Mojeek/Perplexity/DeepSeek 等可配 Key）。
+  前端「智能搜索」在桌面端默认走它，结果注入 system prompt 并合成搜索步骤块，复用现有来源/引用渲染。
+  可在 设置 → API 与搜索 切回官方联网搜索，或改后端 Key / Base URL。
+- **对话记录搜索**：侧边栏「搜索对话记录」，标题 + 消息正文全文匹配（空格分隔多关键词，全部命中），
+  点结果跳到对应会话并定位高亮消息。
+
+构建：`pwsh desktop/build-desktop.ps1 -Zip`（需要 `toolchain/electron33` 与 `@electron/asar`）。
+发布：GitHub Releases `win-v1.0` → `DeepSeekChat-win-x64.zip`（112MB），解压运行 `DeepSeekChat.exe`。
+源码目录：`desktop/app/`（main/preload/search-service/websearch/renderer），`desktop/release/` 不进 git。
+
 ## 目录
 
 ```text
@@ -132,6 +147,7 @@ src/                前端源码（上游结构，改动见上表）
 android/            Capacitor Android 工程
   app/src/main/java/io/github/huotian/dschat/
     ExportFilePlugin.java   SAF 保存文件的原生插件（不申请存储权限）
+desktop/            Electron Windows 壳 + 本地搜索插件 + 打包脚本
 dist/               构建后的静态产物
 deepseek-chat-demo.apk  已签名安装包
 ```

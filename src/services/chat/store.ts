@@ -38,6 +38,8 @@ import {
   type ContextConfig,
 } from './context.js'
 import { addMemories, formatMemories } from '../memory.js'
+import { getDesktopBridge } from '../desktop.js'
+import { runLocalSearch } from '../localSearch.js'
 import {
   applyEvent,
   canContinueReply,
@@ -1262,6 +1264,12 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 
   try {
     let emergencyTried = false
+    // 桌面端本地聚合搜索：本轮开启搜索且存在桌面桥时，用本地插件搜索结果替代官方 web_search
+    const desktop = getDesktopBridge()
+    const useLocalSearch =
+      !!desktop && initial.search === true && useSettings.getState().searchMode === 'local'
+    let localSearchPrompt = ''
+    let localSearchDone = false
     for (let attempt = 0; ; attempt += 1) {
       /** 附件补齐前出错属于上传失败，请求还没有发出 */
       let preparing = true
@@ -1277,6 +1285,20 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           prepared.prefix,
           controller.signal
         )
+        if (useLocalSearch && !localSearchDone) {
+          localSearchDone = true
+          try {
+            const outcome = await runLocalSearch(prepared.question.content)
+            if (outcome.blocks.length > 0) {
+              localSearchPrompt = outcome.prompt
+              // 把合成的搜索步骤块放到回复开头，复用现有的搜索时间线与来源渲染
+              reply = { ...reply, blocks: [...reply.blocks, ...outcome.blocks] }
+              updateReply(sessionId, reply)
+            }
+          } catch {
+            // 本地搜索失败不阻断对话，退回模型自身能力
+          }
+        }
         // 附件就绪后获取本轮信息；续写沿用原回答快照，重新生成的快照独立保存。
         const latestReminder = prepared.prefix
           ? prepared.prefix.latestReminder
@@ -1295,7 +1317,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         const summaryText = compacted.summary
           ? `【更早对话的摘要】\n${compacted.summary}`
           : ''
-        const system = [SYSTEM_PROMPT, summaryText, memoryText]
+        const system = [SYSTEM_PROMPT, summaryText, memoryText, localSearchPrompt]
           .filter(Boolean)
           .join('\n\n')
         const events = streamMessage(
@@ -1306,7 +1328,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
             messages,
             thinking: { type: initial.thinking ? 'enabled' : 'disabled' },
             safety_check: SAFETY_CHECK,
-            tools: serverTools(initial.search ?? false),
+            tools: serverTools(initial.search === true && !useLocalSearch),
             ...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),
           },
           controller.signal

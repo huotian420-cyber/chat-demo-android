@@ -1,0 +1,6 @@
+{
+  "name": "chat-demo-websearch",
+  "private": true,
+  "type": "module",
+  "description": "本地聚合搜索模块（来自 @240xu/dsh-websearch 2.45.10，含 2026-12-16 的 trust.js 修复）"
+}

@@ -5,6 +5,7 @@ import {
   IconDataOutline16,
   IconDownloadOutline16,
   IconFollowsystemOutline16,
+  IconGlobeLanguageOutline14,
   IconLightOutline16,
   IconLoadingOutline16,
   IconSettingsOutline16,
@@ -33,6 +34,7 @@ import {
   type ThemePreference,
 } from '../../services/settings.js'
 import { MemorySection } from './MemorySection.js'
+import { SearchSettings } from './SearchSettings.js'
 import { useTranslate, type TranslationKey, type TranslationMessage } from '../../i18n/index.js'
 import { Button } from '../base/Button.js'
 import { Modal } from '../base/Modal.js'
@@ -59,6 +61,7 @@ const sections: { value: SettingsSection; label: TranslationKey; icon: ReactNode
     icon: <IconSettingsOutline16 />,
   },
   { value: 'context', label: 'settingsContextTitle', icon: <IconThinkOutline16 /> },
+  { value: 'api', label: 'settingsApiSearchTitle', icon: <IconGlobeLanguageOutline14 /> },
   { value: 'data', label: 'settingDialogAsideDataOptionLabel', icon: <IconDataOutline16 /> },
 ]
 
@@ -118,6 +121,8 @@ const SettingsContent = ({
               <ContextSettings />
               <MemorySection />
             </>
+          ) : section === 'api' ? (
+            <SearchSettings />
           ) : (
             <>
               <ApiKeyField editor={apiKeyEditor} />

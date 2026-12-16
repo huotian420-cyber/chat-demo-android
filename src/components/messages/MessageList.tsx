@@ -7,6 +7,7 @@ import {
   type MessageVersions,
 } from '../../services/chat/branches.js'
 import { selectMessageVersion } from '../../services/chat/store.js'
+import { clearFocusMessage, useSessionSearch } from '../session/sessionSearchState.js'
 import type { Session } from '../../services/chat/types.js'
 import { closeSearchPanel } from '../search/searchPanelState.js'
 import { AssistantMessage } from './AssistantMessage.js'
@@ -62,6 +63,46 @@ export const MessageList = ({
   // 切会话时重新从最近的一截开始渲染
   const [visibleCount, setVisibleCount] = useState(WINDOW_INITIAL)
   useEffect(() => setVisibleCount(WINDOW_INITIAL), [session.id])
+  // 对话搜索命中后：展开到目标消息并滚动定位
+  const focus = useSessionSearch((state) => state.focus)
+  const focusMessageId =
+    focus && focus.sessionId === session.id ? focus.messageId : null
+  useEffect(() => {
+    if (!focusMessageId) {
+      return
+    }
+    const index = messages.findIndex((message) => message.id === focusMessageId)
+    if (index < 0) {
+      clearFocusMessage()
+      return
+    }
+    const needed = messages.length - index
+    if (needed > visibleCount) {
+      setVisibleCount(needed)
+    }
+  }, [focusMessageId, messages, visibleCount])
+  useEffect(() => {
+    if (!focusMessageId) {
+      return
+    }
+    const timer = setTimeout(() => {
+      const scroll = scrollRef.current
+      if (!scroll) {
+        return
+      }
+      const target = scroll.querySelector<HTMLElement>(
+        `[data-message-id="${CSS.escape(focusMessageId)}"]`
+      )
+      if (target) {
+        stickyRef.current = false
+        target.scrollIntoView({ block: 'center' })
+        target.classList.add(styles.highlight)
+        setTimeout(() => target.classList.remove(styles.highlight), 1800)
+      }
+      clearFocusMessage()
+    }, 60)
+    return () => clearTimeout(timer)
+  }, [focusMessageId])
   const versions = useMemo(
     () => buildMessageVersions(session, previousVersions),
     [session, previousVersions]
