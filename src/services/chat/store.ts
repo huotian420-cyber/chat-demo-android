@@ -12,6 +12,7 @@ import {
   useUploads,
 } from '../attachments.js'
 import { useSettings } from '../settings.js'
+import { showToast } from '../../components/base/toastState.js'
 import { appendBranch, getVisibleMessages, normalizeSession, selectVersion } from './branches.js'
 import * as db from './db.js'
 import {
@@ -22,6 +23,15 @@ import {
   prepareDraftMessage,
 } from './drafts.js'
 import { createLatestReminder } from './latestReminder.js'
+import {
+  activeHistoryAfter,
+  extractMemories,
+  historyAfterMessage,
+  planCompaction,
+  summarizeRounds,
+  type ContextConfig,
+} from './context.js'
+import { addMemories, formatMemories } from '../memory.js'
 import {
   applyEvent,
   canContinueReply,
@@ -53,6 +63,15 @@ const FILE_RETRY_LIMIT = 2
 const FILE_RETRY_BASE_DELAY = 1000
 /** 流式增量提交到界面的最小间隔（毫秒）：合并高频 SSE 事件，避免每帧重解析整篇 Markdown */
 const FLUSH_MIN_INTERVAL = 100
+/** 自动压缩阈值：窗口的 60% 触发，保留最近 45% 原文（见 context.ts 顶部说明） */
+const CONTEXT_THRESHOLD_RATIO = 0.6
+const CONTEXT_RETAIN_RATIO = 0.45
+
+const contextConfig = (): ContextConfig => ({
+  windowTokens: useSettings.getState().contextWindow,
+  thresholdRatio: CONTEXT_THRESHOLD_RATIO,
+  retainRatio: CONTEXT_RETAIN_RATIO,
+})
 
 /** 阅读链接始终开启，智能搜索开关控制是否另行声明搜索工具（含边想边搜）。 */
 const serverTools = (search: boolean): CreateMessageRequest['tools'] => {
@@ -964,6 +983,146 @@ const reuploadInvalidatedFiles = (sessionId: string, request: Request, error: un
   return true
 }
 
+/**
+ * 上下文压缩：估算当前请求会超出阈值时，把较早的轮次交给模型压成摘要，
+ * 写入 session.compaction；之后请求只带摘要 + 最近轮次原文。
+ * 摘要同时提取长期记忆条目（memory.ts），压缩后关键信息不会丢。
+ * 返回本次请求实际要发送的历史与摘要；压缩失败时原样返回，不阻断对话。
+ */
+const compactIfNeeded = async (
+  sessionId: string,
+  history: Message[],
+  question: UserMessage,
+  prefix: AssistantMessage | undefined,
+  signal: AbortSignal
+): Promise<{ history: Message[]; summary?: string; compacted: boolean }> => {
+  const settings = useSettings.getState()
+  const { summary: previousSummary, history: active } = activeHistoryAfter(
+    history,
+    getSession(sessionId)?.compaction
+  )
+  if (!settings.autoCompaction) {
+    return { history: active, summary: previousSummary, compacted: false }
+  }
+  const plan = planCompaction(active, question, prefix, previousSummary, contextConfig())
+  if (!plan.needed || plan.rounds.length === 0 || !plan.throughMessageId) {
+    return { history: active, summary: previousSummary, compacted: false }
+  }
+  const apiKey = settings.apiKey ?? ''
+  const model = prefix?.model ?? MODEL
+  try {
+    const summary = await summarizeRounds({
+      apiKey,
+      model,
+      previousSummary,
+      rounds: plan.rounds,
+      signal,
+    })
+    const throughMessageId = plan.throughMessageId
+    updateSession(sessionId, (session) => ({
+      ...session,
+      compaction: {
+        summary,
+        throughMessageId,
+        compactedRounds: plan.rounds.length,
+        compactedAt: Date.now(),
+      },
+    }))
+    persist(sessionId)
+    // 从摘要提取长期记忆；失败不影响对话
+    const memories = await extractMemories(summary, apiKey, model, signal)
+    if (memories.length > 0) {
+      addMemories(memories)
+    }
+    showToast({
+      key: 'contextCompacted',
+      params: { rounds: plan.rounds.length, memories: memories.length },
+    })
+    return {
+      history: historyAfterMessage(active, throughMessageId),
+      summary,
+      compacted: true,
+    }
+  } catch (error) {
+    if (signal.aborted) {
+      throw error
+    }
+    showToast({ key: 'contextCompactionFailed', type: 'error' })
+    return { history: active, summary: previousSummary, compacted: false }
+  }
+}
+
+/** 手动压缩：把当前会话较早的轮次压成摘要（设置页或上下文条按钮触发） */
+export const compactSession = async (sessionId: string): Promise<boolean> => {
+  const session = getSession(sessionId)
+  if (!session || getStreamController(sessionId) || get().importingHistory) {
+    return false
+  }
+  const visible = getVisibleMessages(session)
+  const settings = useSettings.getState()
+  const { summary: previousSummary, history: active } = activeHistoryAfter(
+    visible,
+    session.compaction
+  )
+  const config = contextConfig()
+  // 手动压缩：保留最近 25% 窗口的原文，其余全部压掉
+  const plan = planCompaction(active, undefined, undefined, previousSummary, {
+    ...config,
+    thresholdRatio: 0,
+    retainRatio: 0.25,
+  })
+  if (plan.rounds.length === 0 || !plan.throughMessageId) {
+    return false
+  }
+  const controller = new AbortController()
+  try {
+    const summary = await summarizeRounds({
+      apiKey: settings.apiKey ?? '',
+      model: MODEL,
+      previousSummary,
+      rounds: plan.rounds,
+      signal: controller.signal,
+    })
+    const throughMessageId = plan.throughMessageId
+    updateSession(sessionId, (current) => ({
+      ...current,
+      compaction: {
+        summary,
+        throughMessageId,
+        compactedRounds: plan.rounds.length,
+        compactedAt: Date.now(),
+      },
+    }))
+    persist(sessionId)
+    const memories = await extractMemories(summary, settings.apiKey ?? '', MODEL, controller.signal)
+    if (memories.length > 0) {
+      addMemories(memories)
+    }
+    showToast({
+      key: 'contextCompacted',
+      params: { rounds: plan.rounds.length, memories: memories.length },
+    })
+    return true
+  } catch {
+    showToast({ key: 'contextCompactionFailed', type: 'error' })
+    return false
+  }
+}
+
+/** 清除压缩状态，恢复完整历史（下次请求会重新带上全部轮次） */
+export const clearCompaction = (sessionId: string) => {
+  const session = getSession(sessionId)
+  if (!session?.compaction) {
+    return
+  }
+  updateSession(sessionId, (current) => {
+    const next: Session = { ...current }
+    delete next.compaction
+    return next
+  })
+  persist(sessionId)
+}
+
 /** 重传前的退避等待；停止生成时立即返回，由调用方按已停止收尾 */
 const waitForRetry = (attempt: number, signal: AbortSignal) =>
   new Promise<void>((resolve) => {
@@ -1024,6 +1183,14 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
       try {
         const prepared = await prepareFiles(sessionId, request, controller.signal)
         preparing = false
+        // 超阈值时先把较早轮次压成摘要（失败不阻断，退回原历史）
+        const compacted = await compactIfNeeded(
+          sessionId,
+          prepared.history,
+          prepared.question,
+          prepared.prefix,
+          controller.signal
+        )
         // 附件就绪后获取本轮信息；续写沿用原回答快照，重新生成的快照独立保存。
         const latestReminder = prepared.prefix
           ? prepared.prefix.latestReminder
@@ -1032,17 +1199,24 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         updateReply(sessionId, reply)
         persist(sessionId)
         const messages = toRequestMessages(
-          prepared.history,
+          compacted.history,
           prepared.question,
           prepared.prefix,
           initial.thinking ?? false,
           latestReminder
         )
+        const memoryText = formatMemories()
+        const summaryText = compacted.summary
+          ? `【更早对话的摘要】\n${compacted.summary}`
+          : ''
+        const system = [SYSTEM_PROMPT, summaryText, memoryText]
+          .filter(Boolean)
+          .join('\n\n')
         const events = streamMessage(
           useSettings.getState().apiKey ?? '',
           {
             model: initial.model ?? MODEL,
-            system: SYSTEM_PROMPT,
+            system,
             messages,
             thinking: { type: initial.thinking ? 'enabled' : 'disabled' },
             safety_check: SAFETY_CHECK,

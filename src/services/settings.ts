@@ -17,6 +17,10 @@ type Settings = {
   thinking: boolean
   search: boolean
   siderCollapsed: boolean
+  /** 上下文窗口（token）：官方 Messages API 为 1,000,000，中转站可能更小 */
+  contextWindow: number
+  /** 是否自动压缩早期对话 */
+  autoCompaction: boolean
 }
 
 const KEYS = {
@@ -28,6 +32,8 @@ const KEYS = {
   thinking: 'chat-demo:thinking',
   search: 'chat-demo:search',
   siderCollapsed: 'chat-demo:sider-collapsed',
+  contextWindow: 'chat-demo:context-window',
+  autoCompaction: 'chat-demo:auto-compaction',
 } as const
 
 const read = (key: string) => {
@@ -87,6 +93,14 @@ const initialThemePreference = (): ThemePreference => {
 /** 未保存过时使用服务端默认音色 stella（海星） */
 const initialTtsVoice = (): TtsVoice => (read(KEYS.ttsVoice) === 'tide' ? 'tide' : 'stella')
 
+/** 官方 Messages API 的上下文窗口为 1M token；允许用户按中转站能力调小 */
+export const DEFAULT_CONTEXT_WINDOW = 1_000_000
+
+const initialContextWindow = (): number => {
+  const saved = Number(read(KEYS.contextWindow))
+  return Number.isFinite(saved) && saved >= 32_000 ? saved : DEFAULT_CONTEXT_WINDOW
+}
+
 export const useSettings = create<Settings>(() => ({
   apiKey: read(KEYS.apiKey),
   locale: initialLocale(),
@@ -96,6 +110,8 @@ export const useSettings = create<Settings>(() => ({
   thinking: read(KEYS.thinking) === 'true',
   search: read(KEYS.search) === 'true',
   siderCollapsed: read(KEYS.siderCollapsed) === 'true',
+  contextWindow: initialContextWindow(),
+  autoCompaction: read(KEYS.autoCompaction) !== 'false',
 }))
 
 export const setLocale = (locale: Locale) => {
@@ -137,4 +153,15 @@ export const setSearch = (search: boolean) => {
 export const setSiderCollapsed = (siderCollapsed: boolean) => {
   write(KEYS.siderCollapsed, String(siderCollapsed))
   useSettings.setState({ siderCollapsed })
+}
+
+export const setContextWindow = (contextWindow: number) => {
+  const value = Math.max(32_000, Math.round(contextWindow))
+  write(KEYS.contextWindow, String(value))
+  useSettings.setState({ contextWindow: value })
+}
+
+export const setAutoCompaction = (autoCompaction: boolean) => {
+  write(KEYS.autoCompaction, String(autoCompaction))
+  useSettings.setState({ autoCompaction })
 }

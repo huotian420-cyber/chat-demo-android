@@ -5,6 +5,7 @@ import type { Session } from '../../services/chat/types.js'
 import { ChatInput } from '../chatInput/ChatInput.js'
 import { MessageList } from '../messages/MessageList.js'
 import { MobileHeader } from './MobileHeader.js'
+import { ContextBar } from './ContextBar.js'
 import styles from './SessionView.module.css'
 
 /** 会话页：标题栏（移动端为顶栏）+ 消息列表，输入框吸底 */
@@ -31,6 +32,7 @@ export const SessionView = ({
           </div>
         </div>
       )}
+      <ContextBar session={session} streaming={streaming} />
       <MessageList
         session={session}
         streaming={streaming}

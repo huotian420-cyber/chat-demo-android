@@ -107,6 +107,15 @@ export type AssistantMessage = MessageBranch & {
 
 export type Message = UserMessage | AssistantMessage
 
+/** 上下文压缩记录：截至 throughMessageId 的早期对话已被 summary 概括 */
+export type CompactionState = {
+  summary: string
+  throughMessageId: string
+  /** 被压缩的轮数（展示用） */
+  compactedRounds: number
+  compactedAt: number
+}
+
 export type Session = {
   id: string
   title: string
@@ -116,6 +125,8 @@ export type Session = {
   messages: Message[]
   /** undefined 表示线性消息列表；null 表示空会话。 */
   rootMessageId?: string | null
+  /** 上下文压缩状态：存在时，较早轮次不再发给模型，改发 summary */
+  compaction?: CompactionState
 }
 
 /** 会话列表元数据；消息只在打开会话时加载。 */

@@ -8,6 +8,7 @@ import {
   IconLightOutline16,
   IconLoadingOutline16,
   IconSettingsOutline16,
+  IconThinkOutline16,
   IconUploadOutline14,
 } from '../base/icons.js'
 import {
@@ -22,6 +23,8 @@ import { useChatStore } from '../../services/chat/store.js'
 import { regionCodes, getRegionName, provinces } from '../../services/location.js'
 import {
   isChineseBrowser,
+  setAutoCompaction,
+  setContextWindow,
   setLocale,
   setLocation,
   setThemePreference,
@@ -29,6 +32,7 @@ import {
   useSettings,
   type ThemePreference,
 } from '../../services/settings.js'
+import { MemorySection } from './MemorySection.js'
 import { useTranslate, type TranslationKey, type TranslationMessage } from '../../i18n/index.js'
 import { Button } from '../base/Button.js'
 import { Modal } from '../base/Modal.js'
@@ -54,6 +58,7 @@ const sections: { value: SettingsSection; label: TranslationKey; icon: ReactNode
     label: 'settingDialogAsideGeneralOptionLabel',
     icon: <IconSettingsOutline16 />,
   },
+  { value: 'context', label: 'settingsContextTitle', icon: <IconThinkOutline16 /> },
   { value: 'data', label: 'settingDialogAsideDataOptionLabel', icon: <IconDataOutline16 /> },
 ]
 
@@ -107,6 +112,11 @@ const SettingsContent = ({
               <LocaleSetting />
               <TtsVoiceSetting />
               <LocationSetting />
+            </>
+          ) : section === 'context' ? (
+            <>
+              <ContextSettings />
+              <MemorySection />
             </>
           ) : (
             <>
@@ -210,6 +220,64 @@ const useHistoryDelete = () => {
     },
     confirm,
   }
+}
+
+/** 上下文与记忆设置：窗口大小、自动压缩开关 */
+const ContextSettings = () => {
+  const t = useTranslate()
+  const contextWindow = useSettings((state) => state.contextWindow)
+  const autoCompaction = useSettings((state) => state.autoCompaction)
+  const [value, setValue] = useState(String(contextWindow))
+  const parsed = Number(value)
+  const valid = Number.isFinite(parsed) && parsed >= 32_000
+  const apply = () => {
+    if (valid) {
+      setContextWindow(parsed)
+    }
+  }
+
+  return (
+    <>
+      <SettingCell
+        label={t('settingsContextWindow')}
+        description={t('settingsContextWindowDescription')}
+        status={valid ? null : { key: 'settingsContextWindowInvalid', error: true }}
+        action={
+          <div className={styles.contextInput}>
+            <input
+              type="number"
+              min={32000}
+              step={1000}
+              value={value}
+              onChange={(event) => setValue(event.target.value)}
+              onBlur={apply}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                  apply()
+                }
+              }}
+            />
+          </div>
+        }
+      />
+      <SettingCell
+        label={t('settingsAutoCompaction')}
+        description={t('settingsAutoCompactionDescription')}
+        status={null}
+        action={
+          <button
+            type="button"
+            role="switch"
+            aria-checked={autoCompaction}
+            className={clsx(styles.switch, autoCompaction && styles.switchOn)}
+            onClick={() => setAutoCompaction(!autoCompaction)}
+          >
+            <span className={styles.switchKnob} />
+          </button>
+        }
+      />
+    </>
+  )
 }
 
 const LocationSetting = () => {

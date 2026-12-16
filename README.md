@@ -5,7 +5,7 @@
 
 - 上游版本：`chat-demo` v0.1.4（commit `cdf9617`）
 - 本仓产物：`dist/`（静态站点，可直接打开 `dist/index.html`）+ `deepseek-chat-demo.apk`
-- APK：`versionCode 5` / `versionName 1.4`，包名 `io.github.huotian.dschat`
+- APK：`versionCode 6` / `versionName 1.5`，包名 `io.github.huotian.dschat`
 - 首次使用：打开后在「设置」里填 DeepSeek API Key。数据（会话、附件、设置）只存在本机。
 
 ## 升级不会丢聊天记录
@@ -71,7 +71,22 @@ APK 的权限清单只有 `INTERNET`（见 `aapt dump permissions`），没有�
 | 手机端关掉 shimmer 文字渐变、输入框投影 | `global.css` | 低端机每帧重绘整块区域 |
 | `prefers-reduced-motion` 下关闭动画/过渡 | 同上 | 省电模式下的合成压力 |
 
-### 5. 打包
+### 5. 上下文压缩 + 长期记忆（v1.5）
+
+官方 Messages API 的窗口是 **1,000,000 token**，但长对话必然撞线，所以加了本地压缩：
+
+- **用量条**：会话顶部显示「上下文 约 12.4k / 1.00M」，≥60% 变黄、≥85% 变红；点开可看明细
+- **自动压缩**：达到窗口 **60%** 时，把较早轮次交给模型压成结构化摘要（保留用户目标、已确认事实、未完成任务、关键名称/路径/数字），
+  保留最近 **45%** 原文，摘要写进 `session.compaction`。之后请求只发「摘要 + 最近轮次」，
+  摘要放在 system prompt 里（Messages API 只接受一条顶层 system，不能塞进 messages）
+- **手动压缩**：「立即压缩」按钮，保留最近 25% 原文；「展开完整历史」清除压缩状态
+- **长期记忆**：每次压缩后，再从摘要里提取稳定的跨对话信息（偏好、长期目标、已确认决策），
+  存成记忆条目（最多 200 条），拼进每次请求的 system prompt。**压缩掉原文也不会丢关键上下文**
+- **设置**：新增「上下文与记忆」分组——窗口大小（中转站可调小）、自动压缩开关、记忆列表（可单条删除/清空）
+
+token 估算偏保守（CJK 按 1 字 1 token、英文 4 字符 1 token），宁可早压缩也不撞上限。
+
+### 6. 打包
 
 - Capacitor 7 壳，前端静态资源进 APK，离线也能开界面（对话仍需联网）
 - `appId`：`io.github.huotian.dschat`，`minSdk 23` / `targetSdk 35`
@@ -124,4 +139,5 @@ deepseek-chat-demo.apk  已签名安装包
 ## 许可
 
 上游 MIT，见 `LICENSE`。APK 内也保留了该文件。
+
 

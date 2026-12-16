@@ -1,0 +1,152 @@
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 0 18px 6px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.usage {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 2px 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.label {
+  flex-shrink: 0;
+}
+
+.track {
+  flex: 1;
+  min-width: 40px;
+  max-width: 220px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--dsw-static-neutral-bluish-150);
+  overflow: hidden;
+}
+
+[data-ds-dark-theme] .track {
+  background: var(--dsw-alias-label-dimmed);
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--dsw-alias-brand-primary);
+  transition: width 0.2s ease;
+}
+
+.warn {
+  background: #d98b00;
+}
+
+.danger {
+  background: var(--dsw-alias-state-error-primary);
+}
+
+.value {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.badge {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-secondary);
+  white-space: nowrap;
+}
+
+.compactButton {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+}
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.detailRow {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.percent {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.summaryTitle {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.summary {
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--dsw-alias-interactive-bg-hover);
+  font-size: 13px;
+  line-height: 20px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.hint {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+@media not all and (min-width: 768px) {
+  .bar {
+    padding: 0 10px 4px;
+    gap: 6px;
+    font-size: 11px;
+  }
+
+  .badge {
+    display: none;
+  }
+
+  .track {
+    max-width: 100px;
+  }
+}
