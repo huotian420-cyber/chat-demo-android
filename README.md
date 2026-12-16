@@ -5,7 +5,7 @@
 
 - 上游版本：`chat-demo` v0.1.4（commit `cdf9617`）
 - 本仓产物：`dist/`（静态站点，可直接打开 `dist/index.html`）+ `deepseek-chat-demo.apk`
-- APK：`versionCode 7` / `versionName 1.6`，包名 `io.github.huotian.dschat`
+- APK：`versionCode 8` / `versionName 1.7`，包名 `io.github.huotian.dschat`
 - Windows 版：`desktop/`（Electron 壳 + 本地聚合搜索 + 对话记录搜索），发布在 [Releases](https://github.com/huotian420-cyber/chat-demo-android/releases)（`win-v1.0`，解压运行 `DeepSeekChat.exe`）
 - 首次使用：打开后在「设置」里填 DeepSeek API Key。数据（会话、附件、设置）只存在本机。
 
