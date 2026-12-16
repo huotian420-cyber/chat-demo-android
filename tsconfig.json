@@ -16,7 +16,9 @@
     "noImplicitAny": true,
     "noImplicitOverride": true,
     "noImplicitReturns": true,
-    "useUnknownInCatchVariables": true
+    "useUnknownInCatchVariables": true,
+    "allowJs": true,
+    "checkJs": false
   },
   "include": ["src", "rspack.config.ts"]
 }

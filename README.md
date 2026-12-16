@@ -5,7 +5,7 @@
 
 - 上游版本：`chat-demo` v0.1.4（commit `cdf9617`）
 - 本仓产物：`dist/`（静态站点，可直接打开 `dist/index.html`）+ `deepseek-chat-demo.apk`
-- APK：`versionCode 8` / `versionName 1.7`，包名 `io.github.huotian.dschat`
+- APK：`versionCode 9` / `versionName 1.8`，包名 `io.github.huotian.dschat`
 - Windows 版：`desktop/`（Electron 壳 + 本地聚合搜索 + 对话记录搜索），发布在 [Releases](https://github.com/huotian420-cyber/chat-demo-android/releases)（`win-v1.0`，解压运行 `DeepSeekChat.exe`）
 - 首次使用：打开后在「设置」里填 DeepSeek API Key。数据（会话、附件、设置）只存在本机。
 
@@ -87,7 +87,16 @@ APK 的权限清单只有 `INTERNET`（见 `aapt dump permissions`），没有�
 
 token 估算偏保守（CJK 按 1 字 1 token、英文 4 字符 1 token），宁可早压缩也不撞上限。
 
-### 6. 打包
+### 6. 安卓也能用本地聚合搜索（v1.8）
+
+同一份搜索插件内核（`src/websearch/lib`，来自修复后的 `@240xu/dsh-websearch`）现在也打进 APK：
+
+- **内核一样**：Exa / Parallel / DuckDuckGo / SearXNG 免 Key 可用，Brave / Tavily / Serper / Mojeek / Perplexity / DeepSeek 搜索 API 填 Key 即用
+- **传输层不同**：WebView 里走 `fetch`，被 CORS 拦下时自动改走 CapacitorHttp 原生请求（原生请求不受 CORS 限制）
+- **设置**：「API 与搜索」里可开关后端、填 Key / Base URL；搜索方式可切「本地聚合 / 官方联网搜索」
+- 首次安装默认用本地聚合搜索，不消耗官方搜索配额
+
+### 7. 打包
 - Capacitor 7 壳，前端静态资源进 APK，离线也能开界面（对话仍需联网）
 - `appId`：`io.github.huotian.dschat`，`minSdk 23` / `targetSdk 35`
 - Android 工程在 `android/`，已锁定 `buildToolsVersion 35.0.0`
@@ -126,7 +135,6 @@ DSCHAT_KEY_PASSWORD=*** \
 产物：`android/app/build/outputs/apk/release/app-release.apk`
 
 ## Windows 版（desktop/）
-
 Electron 壳，复用同一套前端源码，多了两块：
 
 - **本地聚合搜索**：把修复后的 `@240xu/dsh-websearch`（2.45.10 + trust.js 的 503 判定补丁）搬进主进程，

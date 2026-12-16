@@ -214,7 +214,7 @@ export const en = {
     'Leave empty for the official endpoint. Accepts a relay or Anthropic-compatible service: https://host, https://host/anthropic, https://host/v1.',
   settingsSearchMode: 'Web search mode',
   settingsSearchModeDescription:
-    'Local aggregate uses the desktop multi-backend search plugin (Exa/Parallel/DuckDuckGo/SearXNG keyless; Tavily/Serper/Brave optional). Built-in uses DeepSeek native search.',
+    'Local aggregate runs the bundled multi-backend search plugin (Exa/Parallel/DuckDuckGo/SearXNG keyless; Tavily/Serper/Brave optional). Built-in uses DeepSeek native search.',
   settingsSearchModeLocal: 'Local aggregate (plugin)',
   settingsSearchModeBuiltin: 'Built-in search',
   settingsSearchBackends: 'Search backends',
@@ -234,3 +234,4 @@ export const en = {
   sessionSearchRoleUser: 'You',
   sessionSearchRoleAssistant: 'Assistant',
 } satisfies Record<keyof typeof zh, string>
+

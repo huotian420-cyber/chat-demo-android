@@ -1,5 +1,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { Clipboard } from '@capacitor/clipboard'
+import { createWebSearchBridge } from './webSearch.js'
+import { useSettings } from './settings.js'
 
 /**
  * 把 Capacitor 原生能力挂到 globalThis，供纯 web 代码（utils/clipboard、utils/saveFile）走原生实现。
@@ -38,5 +40,21 @@ export const installNativeBridge = () => {
       appendChunk: (options: { id: string; data: string }) => ExportFile.appendChunk(options),
       endExport: (options: { id: string }) => ExportFile.endExport(options),
     },
+  }
+
+  // 安卓也能跑本地聚合搜索：插件内核同一份，传输层换成 fetch + 原生请求兜底。
+  // 挂上与桌面端同形的桥，store / 设置页不用区分平台。
+  ;(globalThis as { desktopBridge?: unknown }).desktopBridge = createWebSearchBridge()
+
+  // 首次安装默认走本地聚合搜索（用户手动选过就尊重已有选择）。
+  // 设置 store 在模块加载时就初始化了，那时桥还没挂，所以这里补一次状态同步。
+  try {
+    const saved = localStorage.getItem('chat-demo:search-mode')
+    if (saved === null) {
+      localStorage.setItem('chat-demo:search-mode', 'local')
+      useSettings.setState({ searchMode: 'local' })
+    }
+  } catch {
+    // 存储不可用时保持默认
   }
 }
