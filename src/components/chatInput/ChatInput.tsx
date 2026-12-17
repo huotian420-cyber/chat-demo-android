@@ -41,6 +41,31 @@ export const ChatInput = memo(function ChatInput({ sessionId }: { sessionId: str
   return <Input key={sessionId === null ? 'new' : `session:${sessionId}`} sessionId={sessionId} />
 })
 
+/** 模型选择器：桌面端在功能行里，手机端单独占一行，避免挤掉右侧的语音/文件/发送 */
+const ModelPicker = () => {
+  const t = useTranslate()
+  const model = useSettings((state) => state.model)
+  const models = useSettings((state) => state.models)
+  const importingHistory = useChatStore((state) => state.importingHistory)
+  return (
+    <Tooltip content={t('chatModelTooltip')}>
+      <div className={styles.modelSelect}>
+        <Select
+          ariaLabel={t('chatModel')}
+          value={model}
+          options={
+            models.length > 0
+              ? models.map((id) => ({ value: id, label: id }))
+              : [{ value: model, label: model }]
+          }
+          disabled={importingHistory}
+          onChange={(value) => setModel(value)}
+        />
+      </div>
+    </Tooltip>
+  )
+}
+
 /** 在光标处插入换行并把光标带到下一行（移动端回车默认会被键盘吞掉） */
 const insertNewline = (
   textarea: HTMLTextAreaElement,
@@ -69,8 +94,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const importingHistory = useChatStore((state) => state.importingHistory)
   const isMobile = useIsMobile()
   const search = useSettings((state) => state.search)
-  const model = useSettings((state) => state.model)
-  const models = useSettings((state) => state.models)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const togglesRef = useRef<HTMLDivElement>(null)
@@ -225,6 +248,12 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           {`${text}\n`}
         </div>
       </div>
+      {/* 手机端功能行放不下模型选择器：单独占一行，不挤压语音/文件/发送 */}
+      {isMobile ? (
+        <div className={styles.modelRow}>
+          <ModelPicker />
+        </div>
+      ) : null}
       <div className={styles.functionRow}>
         {/* 深度思考 / 智能搜索开关，tooltip 在按钮上方 */}
         <div ref={togglesRef} className={styles.toggles}>
@@ -252,21 +281,8 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
               <span className={styles.toggleLabel}>{t('search')}</span>
             </button>
           </Tooltip>
-          <Tooltip content={t('chatModelTooltip')}>
-            <div className={styles.modelSelect}>
-              <Select
-                ariaLabel={t('chatModel')}
-                value={model}
-                options={
-                  models.length > 0
-                    ? models.map((id) => ({ value: id, label: id }))
-                    : [{ value: model, label: model }]
-                }
-                disabled={importingHistory}
-                onChange={(value) => setModel(value)}
-              />
-            </div>
-          </Tooltip>
+          {/* 桌面端空间够，模型选择器跟开关排一行 */}
+          {isMobile ? null : <ModelPicker />}
         </div>
         <div className={styles.right}>
           <VoiceButton

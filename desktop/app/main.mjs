@@ -296,11 +296,73 @@ app.whenReady().then(() => {
             }
           })()`)
           console.log('SMOKE_SETTINGS ' + JSON.stringify(result))
+          // 下一阶段：缩到手机宽度，检查模型选择器不再遮挡语音/文件/发送
+          mainWindow.setMinimumSize(320, 400)
+          mainWindow.setSize(390, 844)
+          mainWindow.webContents.reload()
+          return
+        }
+        if (smokePhase === 3) {
+          smokePhase = 4
+          await new Promise((resolve) => setTimeout(resolve, 2500))
+          const result = await mainWindow.webContents.executeJavaScript(`(async () => {
+            // 没有 Key 时启动会自动打开设置弹窗，先关掉再点按钮
+            const close = document.querySelector('button[aria-label="关闭"]')
+            if (close) {
+              close.click()
+              await new Promise((resolve) => setTimeout(resolve, 400))
+            }
+            const byLabel = (label) => Array.from(document.querySelectorAll('button'))
+              .find((b) => (b.getAttribute('aria-label') || '') === label)
+            const model = byLabel('模型')
+            const voice = byLabel('语音输入') || byLabel('非 HTTPS 页面无法使用语音输入')
+            const upload = byLabel('上传文件')
+            const send = byLabel('发送')
+            const rectOf = (el) => {
+              if (!el) return null
+              const r = el.getBoundingClientRect()
+              return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, w: r.width, h: r.height }
+            }
+            const hitDetail = (el) => {
+              if (!el) return null
+              const r = el.getBoundingClientRect()
+              const target = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+              const style = getComputedStyle(el)
+              return {
+                tag: target ? target.tagName : null,
+                label: target ? target.getAttribute && target.getAttribute('aria-label') : null,
+                cls: target && typeof target.className === 'string' ? target.className.slice(0, 40) : null,
+                pointerEvents: style.pointerEvents,
+                visibility: style.visibility,
+                display: style.display,
+                opacity: style.opacity,
+              }
+            }
+            const overlap = (a, b) =>
+              !!a && !!b && a.x < b.right && a.right > b.x && a.y < b.bottom && a.bottom > b.y
+            const boxes = { model: rectOf(model), voice: rectOf(voice), upload: rectOf(upload), send: rectOf(send) }
+            return {
+              innerWidth: window.innerWidth,
+              boxes,
+              modelAboveControls:
+                !!boxes.model && !!boxes.voice &&
+                boxes.model.bottom <= Math.min(boxes.voice.y, boxes.upload.y, boxes.send.y) + 1,
+              overlapModelVoice: overlap(boxes.model, boxes.voice),
+              overlapModelUpload: overlap(boxes.model, boxes.upload),
+              overlapModelSend: overlap(boxes.model, boxes.send),
+              overlapVoiceUpload: overlap(boxes.voice, boxes.upload),
+              overlapVoiceSend: overlap(boxes.voice, boxes.send),
+              overlapUploadSend: overlap(boxes.upload, boxes.send),
+              hits: { voice: hitDetail(voice), upload: hitDetail(upload), send: hitDetail(send), model: hitDetail(model) },
+              horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+            }
+          })()`)
+          console.log('SMOKE_MOBILE ' + JSON.stringify(result))
         }
       } catch (error) {
         console.log('SMOKE_ERROR ' + String(error))
       } finally {
-        if (smokePhase >= 3) {
+        if (smokePhase >= 4) {
           app.quit()
         }
       }
