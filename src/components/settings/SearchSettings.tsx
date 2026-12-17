@@ -3,6 +3,7 @@ import { useTranslate } from '../../i18n/index.js'
 import { getDesktopBridge, type DesktopSearchConfig } from '../../services/desktop.js'
 import { setApiBaseUrl, setSearchMode, useSettings } from '../../services/settings.js'
 import { Button } from '../base/Button.js'
+import { ModelSettings } from './ModelSettings.js'
 import styles from './Settings.module.css'
 
 /**
@@ -90,6 +91,7 @@ export const SearchSettings = () => {
 
   return (
     <>
+      <ModelSettings />
       <div className={styles.cell}>
         <div className={styles.apiKey}>
           <div className={styles.label}>{t('settingsApiBaseUrl')}</div>

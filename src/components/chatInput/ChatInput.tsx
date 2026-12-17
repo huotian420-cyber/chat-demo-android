@@ -7,9 +7,10 @@ import {
   IconStopFill16,
   IconThinkOutline14,
 } from '../base/icons.js'
-import { setSearch, setThinking, useSettings } from '../../services/settings.js'
+import { setModel, setSearch, setThinking, useSettings } from '../../services/settings.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { sendMessage, stopReply, useChatStore } from '../../services/chat/store.js'
+import { Select } from '../base/Select.js'
 import {
   addDraftFiles,
   EMPTY_DRAFT,
@@ -68,6 +69,8 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const importingHistory = useChatStore((state) => state.importingHistory)
   const isMobile = useIsMobile()
   const search = useSettings((state) => state.search)
+  const model = useSettings((state) => state.model)
+  const models = useSettings((state) => state.models)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const togglesRef = useRef<HTMLDivElement>(null)
@@ -248,6 +251,21 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
               <IconGlobeLanguageOutline14 />
               <span className={styles.toggleLabel}>{t('search')}</span>
             </button>
+          </Tooltip>
+          <Tooltip content={t('chatModelTooltip')}>
+            <div className={styles.modelSelect}>
+              <Select
+                ariaLabel={t('chatModel')}
+                value={model}
+                options={
+                  models.length > 0
+                    ? models.map((id) => ({ value: id, label: id }))
+                    : [{ value: model, label: model }]
+                }
+                disabled={importingHistory}
+                onChange={(value) => setModel(value)}
+              />
+            </div>
           </Tooltip>
         </div>
         <div className={styles.right}>

@@ -14,6 +14,17 @@ export const DEFAULT_API_ORIGIN = __API_ORIGIN__
 
 export const normalizeApiBase = (value: string): string => value.trim().replace(/\/+$/, '')
 
+/** 当前地址是否官方 DeepSeek（默认地址或 api.deepseek.com） */
+export const isOfficialApi = (): boolean => {
+  try {
+    const base = readApiBase()
+    const url = new URL(base)
+    return url.hostname === 'api.deepseek.com' || url.hostname.endsWith('.deepseek.com')
+  } catch {
+    return true
+  }
+}
+
 export const readApiBase = (): string => {
   try {
     return normalizeApiBase(localStorage.getItem(KEY) ?? '') || DEFAULT_API_ORIGIN

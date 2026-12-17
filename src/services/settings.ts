@@ -3,6 +3,7 @@ import type { TtsVoice } from './api/speech.js'
 import { normalizeLocation, type UserLocation } from './location.js'
 import { readApiBase, writeApiBase } from './apiBase.js'
 import { getDesktopBridge } from './desktop.js'
+import { DEFAULT_MODEL, DEFAULT_MODELS } from './model.js'
 
 export type Locale = 'zh-CN' | 'en-US'
 
@@ -27,6 +28,10 @@ type Settings = {
   apiBaseUrl: string
   /** 搜索模式：local = 桌面端聚合搜索插件，builtin = DeepSeek 官方联网搜索 */
   searchMode: 'local' | 'builtin'
+  /** 当前聊天模型：官方固定两种，中转站可填任意模型名 */
+  model: string
+  /** 从 GET /models 拉到的可选模型（含官方默认） */
+  models: string[]
 }
 const KEYS = {
   apiKey: 'chat-demo:api-key',
@@ -41,6 +46,8 @@ const KEYS = {
   autoCompaction: 'chat-demo:auto-compaction',
   apiBaseUrl: 'chat-demo:api-base-url',
   searchMode: 'chat-demo:search-mode',
+  model: 'chat-demo:model',
+  models: 'chat-demo:models',
 } as const
 
 const read = (key: string) => {
@@ -117,6 +124,23 @@ const initialSearchMode = (): 'local' | 'builtin' => {
   return getDesktopBridge() ? 'local' : 'builtin'
 }
 
+const initialModel = (): string => read(KEYS.model)?.trim() || DEFAULT_MODEL
+
+const initialModels = (): string[] => {
+  try {
+    const saved: unknown = JSON.parse(read(KEYS.models) ?? 'null')
+    if (Array.isArray(saved)) {
+      const ids = saved.filter((item): item is string => typeof item === 'string' && !!item.trim())
+      if (ids.length > 0) {
+        return ids
+      }
+    }
+  } catch {
+    // 坏数据按默认处理
+  }
+  return DEFAULT_MODELS
+}
+
 export const useSettings = create<Settings>(() => ({
   apiKey: read(KEYS.apiKey),
   locale: initialLocale(),
@@ -130,6 +154,8 @@ export const useSettings = create<Settings>(() => ({
   autoCompaction: read(KEYS.autoCompaction) !== 'false',
   apiBaseUrl: readApiBase(),
   searchMode: initialSearchMode(),
+  model: initialModel(),
+  models: initialModels(),
 }))
 
 export const setLocale = (locale: Locale) => {
@@ -193,4 +219,28 @@ export const setApiBaseUrl = (apiBaseUrl: string) => {
 export const setSearchMode = (searchMode: 'local' | 'builtin') => {
   write(KEYS.searchMode, searchMode)
   useSettings.setState({ searchMode })
+}
+
+/** 当前聊天模型；传空串回到默认模型 */
+export const setModel = (model: string) => {
+  const value = model.trim() || DEFAULT_MODEL
+  write(KEYS.model, value)
+  useSettings.setState({ model: value })
+}
+
+/** 记录从接口拉到的模型列表（去重，保留顺序），并确保当前模型在列表里 */
+export const setModels = (models: string[]) => {
+  const ids: string[] = []
+  for (const item of models) {
+    const id = item.trim()
+    if (id && !ids.includes(id)) {
+      ids.push(id)
+    }
+  }
+  const current = useSettings.getState().model
+  if (current && !ids.includes(current)) {
+    ids.unshift(current)
+  }
+  write(KEYS.models, JSON.stringify(ids))
+  useSettings.setState({ models: ids })
 }

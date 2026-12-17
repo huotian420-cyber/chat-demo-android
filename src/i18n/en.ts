@@ -233,5 +233,16 @@ export const en = {
   sessionSearchTitleHit: 'Title',
   sessionSearchRoleUser: 'You',
   sessionSearchRoleAssistant: 'Assistant',
+  chatModel: 'Model',
+  chatModelTooltip: 'Pick the chat model. A relay key can call many models; the list comes from GET /models.',
+  settingsModelTitle: 'Current model',
+  settingsModelDescription: 'Models come from GET /models (free). New messages use the selected model.',
+  settingsModelRefresh: 'Refresh models',
+  settingsModelRefreshing: 'Fetching...',
+  settingsModelFetchFailed: 'Could not fetch models: {message}',
+  settingsModelEmpty: 'No models yet — set an API key and refresh',
+  settingsModelManual: 'Or type a model name',
+  settingsModelManualPlaceholder: 'e.g. claude-sonnet-4-5 / gpt-4o',
+  settingsModelSave: 'Use',
 } satisfies Record<keyof typeof zh, string>
 

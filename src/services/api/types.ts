@@ -4,7 +4,11 @@
  * 声明 deepseek_web_search / deepseek_read_url 或设置 safety_check.level 为 high 时进入扩展模式。
  */
 
-export type ChatModel = 'deepseek-flash' | 'deepseek-v4-pro'
+/**
+ * 模型名。官方只有 deepseek-flash / deepseek-v4-pro；
+ * 中转站一个 Key 可以调很多模型，所以这里不再限定字面量，实际可选项来自 GET /models。
+ */
+export type ChatModel = string
 
 // ---------- 响应：内容块 ----------
 
@@ -180,9 +184,12 @@ export type CreateMessageRequest = {
   model: ChatModel
   system: string
   messages: MessageParam[]
-  thinking: { type: 'enabled' | 'disabled' }
-  tools: (DeepseekWebSearchTool | DeepseekReadUrlTool)[]
-  safety_check: { level: 'high' }
+  /** 标准 Anthropic 协议要求；DeepSeek 扩展接口不需要，留空即可 */
+  max_tokens?: number
+  /** DeepSeek 扩展字段；非 DeepSeek 模型不发送 */
+  thinking?: { type: 'enabled' | 'disabled' }
+  tools?: (DeepseekWebSearchTool | DeepseekReadUrlTool)[]
+  safety_check?: { level: 'high' }
   title?: { enabled: boolean }
 }
 

@@ -222,5 +222,16 @@ export const zh = {
   sessionSearchTitleHit: '标题',
   sessionSearchRoleUser: '提问',
   sessionSearchRoleAssistant: '回答',
+  chatModel: '模型',
+  chatModelTooltip: '选择聊天模型。中转站一个 API Key 可调用多个模型，列表来自接口 /models。',
+  settingsModelTitle: '当前模型',
+  settingsModelDescription: '模型列表来自接口 GET /models（不产生费用）；选中后新消息使用该模型。',
+  settingsModelRefresh: '刷新模型列表',
+  settingsModelRefreshing: '正在获取...',
+  settingsModelFetchFailed: '获取模型列表失败：{message}',
+  settingsModelEmpty: '还没获取到模型，先填 API Key 再点刷新',
+  settingsModelManual: '或手动输入模型名',
+  settingsModelManualPlaceholder: '例如 claude-sonnet-4-5 / gpt-4o',
+  settingsModelSave: '使用',
 } as const
 

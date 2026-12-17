@@ -192,15 +192,22 @@ const runCompletion = async (
 ): Promise<string> => {
   // 延迟导入：token 估算与压缩计划是纯函数，不该因为加载网络客户端而依赖浏览器全局
   const { streamMessage } = await import('../api/client.js')
+  const { isDeepseekModel } = await import('../model.js')
+  const deepseek = isDeepseekModel(model)
   const events = streamMessage(
     apiKey,
     {
       model,
       system,
       messages: [{ role: 'user', content: prompt }],
-      thinking: { type: 'disabled' },
-      safety_check: { level: 'high' },
-      tools: [],
+      // 非 DeepSeek 模型按标准 Anthropic 协议：只带 model / system / messages / max_tokens
+      ...(deepseek
+        ? {
+            thinking: { type: 'disabled' as const },
+            safety_check: { level: 'high' as const },
+            tools: [],
+          }
+        : { max_tokens: 4096 }),
     },
     signal
   )

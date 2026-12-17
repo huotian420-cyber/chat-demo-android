@@ -40,6 +40,7 @@ import {
 import { addMemories, formatMemories } from '../memory.js'
 import { getDesktopBridge } from '../desktop.js'
 import { runLocalSearch } from '../localSearch.js'
+import { DEFAULT_MODEL, isDeepseekModel } from '../model.js'
 import {
   applyEvent,
   canContinueReply,
@@ -57,8 +58,10 @@ import {
   type UserMessage,
 } from './types.js'
 
-/** deepseek-flash 同时支持深度思考与图片输入 */
-const MODEL: ChatModel = 'deepseek-flash'
+/** 默认模型；实际使用的模型由设置里的 model 决定（中转站可用同一个 Key 调很多模型） */
+const MODEL: ChatModel = DEFAULT_MODEL
+/** 当前选中的模型：设置里没选过就用默认 */
+const selectedModel = (): ChatModel => useSettings.getState().model?.trim() || MODEL
 /** 所有生成请求统一携带的助手身份说明 */
 const SYSTEM_PROMPT = '该助手为DeepSeek，由深度求索公司创造。'
 /** 保留最近打开的详情；当前会话、生成中及尚未成功保存的会话不淘汰。 */
@@ -296,7 +299,7 @@ const createReply = (): AssistantMessage => {
     id: createId(),
     role: 'assistant',
     createdAt: Date.now(),
-    model: MODEL,
+    model: selectedModel(),
     thinking,
     search,
     prefix: true,
@@ -746,8 +749,8 @@ export const continueReply = (sessionId: string, messageId: string) => {
   const { thinking, search } = useSettings.getState()
   const reply: AssistantMessage = {
     ...previous,
-    // 未记录请求配置的回复，续写时使用默认模型和当前开关。
-    model: previous.model ?? MODEL,
+    // 未记录请求配置的回复，续写时使用当前模型和开关。
+    model: previous.model ?? selectedModel(),
     thinking: previous.thinking ?? thinking,
     search: previous.search ?? search,
     status: 'pending',
@@ -1017,7 +1020,8 @@ const compactIfNeeded = async (
     return { history: active, summary: previousSummary, compacted: false }
   }
   const apiKey = settings.apiKey ?? ''
-  const model = prefix?.model ?? MODEL
+  // 摘要用会话当前回答的模型；没有前缀时用设置里选中的模型
+  const model = prefix?.model ?? selectedModel()
   try {
     const summary = await summarizeRounds({
       apiKey,
@@ -1132,13 +1136,18 @@ export const compactSession = async (
   try {
     const summary = await summarizeRounds({
       apiKey: settings.apiKey ?? '',
-      model: MODEL,
+      model: selectedModel(),
       previousSummary,
       rounds: plan.rounds,
       signal: controller.signal,
     })
     apply(summary)
-    const memories = await extractMemories(summary, settings.apiKey ?? '', MODEL, controller.signal)
+    const memories = await extractMemories(
+      summary,
+      settings.apiKey ?? '',
+      selectedModel(),
+      controller.signal
+    )
     if (memories.length > 0) {
       addMemories(memories)
     }
@@ -1311,7 +1320,8 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           prepared.question,
           prepared.prefix,
           initial.thinking ?? false,
-          latestReminder
+          latestReminder,
+          !isDeepseekModel(initial.model ?? selectedModel())
         )
         const memoryText = formatMemories()
         const summaryText = compacted.summary
@@ -1320,16 +1330,23 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         const system = [SYSTEM_PROMPT, summaryText, memoryText, localSearchPrompt]
           .filter(Boolean)
           .join('\n\n')
+        const model = initial.model ?? selectedModel()
+        // DeepSeek 自家模型才支持扩展字段；中转站里的其它模型按标准 Anthropic 协议发
+        const deepseek = isDeepseekModel(model)
         const events = streamMessage(
           useSettings.getState().apiKey ?? '',
           {
-            model: initial.model ?? MODEL,
+            model,
             system,
             messages,
-            thinking: { type: initial.thinking ? 'enabled' : 'disabled' },
-            safety_check: SAFETY_CHECK,
-            tools: serverTools(initial.search === true && !useLocalSearch),
-            ...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),
+            // 标准 Anthropic 协议必填 max_tokens；DeepSeek 扩展接口不要求，保持原样不传
+            ...(deepseek ? {} : { max_tokens: 8192 }),
+            ...(deepseek ? { thinking: { type: initial.thinking ? 'enabled' : 'disabled' } } : {}),
+            ...(deepseek ? { safety_check: SAFETY_CHECK } : {}),
+            ...(deepseek
+              ? { tools: serverTools(initial.search === true && !useLocalSearch) }
+              : {}),
+            ...(deepseek && titleRequests.has(controller) ? { title: { enabled: true } } : {}),
           },
           controller.signal
         )

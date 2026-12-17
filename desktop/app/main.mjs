@@ -257,10 +257,50 @@ app.whenReady().then(() => {
           })()`)
           console.log('SMOKE_SEARCH ' + JSON.stringify(result))
         }
+        if (smokePhase === 2) {
+          smokePhase = 3
+          await new Promise((resolve) => setTimeout(resolve, 1200))
+          const result = await mainWindow.webContents.executeJavaScript(`(async () => {
+            const buttons = Array.from(document.querySelectorAll('button'))
+            const settingsButton = buttons.find((b) => (b.innerText || '').trim() === '设置')
+            if (!settingsButton) {
+              return { error: 'settings button not found' }
+            }
+            settingsButton.click()
+            await new Promise((resolve) => setTimeout(resolve, 600))
+            const tab = Array.from(document.querySelectorAll('button[role="tab"]'))
+              .find((b) => (b.innerText || '').includes('API 与搜索'))
+            if (!tab) {
+              return { error: 'api tab not found' }
+            }
+            tab.click()
+            await new Promise((resolve) => setTimeout(resolve, 900))
+            const panel = document.querySelector('[role="tabpanel"]')
+            const panelText = panel ? panel.innerText : ''
+            const select = panel ? panel.querySelector('select[aria-label="模型"]') : null
+            const options = select ? Array.from(select.options).map((o) => o.value) : []
+            const composerSelect = document.querySelector('button[aria-label="模型"]')
+            if (select && options.includes('deepseek-v4-pro')) {
+              select.value = 'deepseek-v4-pro'
+              select.dispatchEvent(new Event('change', { bubbles: true }))
+              await new Promise((resolve) => setTimeout(resolve, 200))
+            }
+            return {
+              hasModelTitle: panelText.includes('当前模型'),
+              hasRefresh: panelText.includes('刷新模型列表'),
+              hasApiBase: panelText.includes('API 地址'),
+              hasSearchMode: panelText.includes('联网搜索方式'),
+              options,
+              composerSelect: !!composerSelect,
+              savedModel: localStorage.getItem('chat-demo:model'),
+            }
+          })()`)
+          console.log('SMOKE_SETTINGS ' + JSON.stringify(result))
+        }
       } catch (error) {
         console.log('SMOKE_ERROR ' + String(error))
       } finally {
-        if (smokePhase >= 2) {
+        if (smokePhase >= 3) {
           app.quit()
         }
       }

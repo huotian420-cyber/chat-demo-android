@@ -101,6 +101,54 @@ export const verifyApiKey = async (apiKey: string, signal?: AbortSignal): Promis
 }
 
 /**
+ * 拉取该 Key 可用的模型列表（不产生费用）。中转站一个 Key 往往能调很多模型，
+ * 返回形状兼容 OpenAI / Anthropic / 中转站的几种写法。
+ *
+ * 不同中转站的模型列表路径不统一（/models、/v1/models、/anthropic/v1/models），
+ * 这里按候选依次尝试；都失败就抛出最后一个错误，由界面提示手动输入模型名。
+ */
+export const fetchModelIds = async (apiKey: string, signal?: AbortSignal): Promise<string[]> => {
+  const { parseModelIds } = await import('../model.js')
+  const urls = resolveApiUrls()
+  const candidates: string[] = []
+  const pushCandidate = (url: string) => {
+    if (!candidates.includes(url)) {
+      candidates.push(url)
+    }
+  }
+  pushCandidate(`${urls.modelsBase}/models`)
+  pushCandidate(`${urls.anthropicBase}/models`)
+  try {
+    const origin = new URL(urls.modelsBase).origin
+    pushCandidate(`${origin}/v1/models`)
+  } catch {
+    // 非法地址留给后面的请求报错
+  }
+
+  let lastError: unknown
+  for (const url of candidates) {
+    try {
+      const response = await request(url, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${apiKey}` },
+        signal,
+      })
+      const payload: unknown = await response.json()
+      const ids = parseModelIds(payload)
+      if (ids.length > 0) {
+        return ids
+      }
+      lastError = new ApiError('protocol', `No models returned by ${url}`)
+    } catch (error) {
+      lastError = error
+    }
+  }
+  throw lastError instanceof Error
+    ? lastError
+    : new ApiError('protocol', 'Failed to fetch the model list')
+}
+
+/**
  * POST /anthropic/v1/files 上传附件（不设过期时间，会话里的历史附件一直可用）。
  * purpose 为 null 时不传该字段（图片）；purpose 必须排在 file 之前。
  */

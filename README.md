@@ -5,8 +5,8 @@
 
 - 上游版本：`chat-demo` v0.1.4（commit `cdf9617`）
 - 本仓产物：`dist/`（静态站点，可直接打开 `dist/index.html`）+ `deepseek-chat-demo.apk`
-- APK：`versionCode 9` / `versionName 1.8`，包名 `io.github.huotian.dschat`
-- Windows 版：`desktop/`（Electron 壳 + 本地聚合搜索 + 对话记录搜索），发布在 [Releases](https://github.com/huotian420-cyber/chat-demo-android/releases)（`win-v1.0`，解压运行 `DeepSeekChat.exe`）
+- APK：`versionCode 10` / `versionName 1.9`，包名 `io.github.huotian.dschat`
+- Windows 版：`desktop/`（Electron 壳 + 本地聚合搜索 + 对话记录搜索 + 上下文压缩/长期记忆 + 多模型），发布在 [Releases](https://github.com/huotian420-cyber/chat-demo-android/releases)（`win-v1.1`，解压运行 `DeepSeekChat.exe`）
 - 首次使用：打开后在「设置」里填 DeepSeek API Key。数据（会话、附件、设置）只存在本机。
 
 ## 升级不会丢聊天记录
@@ -96,7 +96,16 @@ token 估算偏保守（CJK 按 1 字 1 token、英文 4 字符 1 token），宁
 - **设置**：「API 与搜索」里可开关后端、填 Key / Base URL；搜索方式可切「本地聚合 / 官方联网搜索」
 - 首次安装默认用本地聚合搜索，不消耗官方搜索配额
 
-### 7. 打包
+### 7. 多模型切换（v1.9，两端都有）
+
+中转站一个 API Key 往往能调用很多模型（Claude、GPT、Gemini、各种国产模型），所以模型不再写死：
+
+- **输入框下方模型选择器**：直接切换当前聊天模型
+- **设置 → API 与搜索 → 当前模型**：从 `GET /models` 拉取这个 Key 可用的全部模型（不产生费用），直接选；接口没列出时可手动输入模型名
+- **协议分流**：只有「官方 DeepSeek 模型 + 官方地址」才发 DeepSeek 扩展字段（`safety_check` / `deepseek_web_search` / `title` / `latest_reminder` / `thinking`）；中转站里的其它模型按标准 Anthropic 协议发送（只带 `model` / `system` / `messages` / `max_tokens`）
+- **摘要与长期记忆也跟着当前模型走**：模型列表改变后，压缩摘要、记忆提取都用当前会话所用的模型
+
+### 8. 打包
 - Capacitor 7 壳，前端静态资源进 APK，离线也能开界面（对话仍需联网）
 - `appId`：`io.github.huotian.dschat`，`minSdk 23` / `targetSdk 35`
 - Android 工程在 `android/`，已锁定 `buildToolsVersion 35.0.0`
@@ -143,9 +152,14 @@ Electron 壳，复用同一套前端源码，多了两块：
   可在 设置 → API 与搜索 切回官方联网搜索，或改后端 Key / Base URL。
 - **对话记录搜索**：侧边栏「搜索对话记录」，标题 + 消息正文全文匹配（空格分隔多关键词，全部命中），
   点结果跳到对应会话并定位高亮消息。
+- **上下文压缩 + 长期记忆**：和安卓同一套（`src/services/chat/context.ts`、`src/services/memory.ts`），
+  会话顶部用量条、超 60% 自动压缩、手动/本地压缩、设置里的「上下文与记忆」分组都在。
+- **多模型切换**：与安卓同一套，模型列表来自中转站 `/models`，可在输入框下方或设置里切换；
+  官方模型走扩展协议，其它模型走标准 Anthropic 协议。
+- **自定义 API 地址**：与安卓同一套（设置 → API 与搜索），支持中转站或 Anthropic 兼容服务。
 
 构建：`pwsh desktop/build-desktop.ps1 -Zip`（需要 `toolchain/electron33` 与 `@electron/asar`）。
-发布：GitHub Releases `win-v1.0` → `DeepSeekChat-win-x64.zip`（112MB），解压运行 `DeepSeekChat.exe`。
+发布：GitHub Releases `win-v1.1` → `DeepSeekChat-win-x64.zip`（112MB），解压运行 `DeepSeekChat.exe`。
 源码目录：`desktop/app/`（main/preload/search-service/websearch/renderer），`desktop/release/` 不进 git。
 
 ## 目录
