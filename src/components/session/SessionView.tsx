@@ -22,11 +22,11 @@ export const SessionView = ({
   const isMobile = useIsMobile()
   const title = session.title || t('untitledChat')
   return (
-    <div className={styles.view}>
+    <div className={`${styles.view} ds-view`}>
       {isMobile ? (
         <MobileHeader title={title} />
       ) : (
-        <div className={styles.header}>
+        <div className={`${styles.header} ds-header`}>
           <div className={clsx(styles.title, siderCollapsed && styles.withCollapsedSider)}>
             {title}
           </div>
@@ -37,7 +37,7 @@ export const SessionView = ({
         session={session}
         streaming={streaming}
         footer={
-          <div className={styles.inputContainer}>
+          <div className={`${styles.inputContainer} ds-input-container`}>
             <ChatInput sessionId={session.id} />
             <div className={styles.caveat}>{t('contentCaveat')}</div>
           </div>

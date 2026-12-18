@@ -47,6 +47,8 @@ Copy-Item (Join-Path $appDir 'main.mjs') $stage
 Copy-Item (Join-Path $appDir 'preload.cjs') $stage
 Copy-Item (Join-Path $appDir 'package.json') $stage
 Copy-Item (Join-Path $appDir 'search-service.mjs') $stage
+Copy-Item (Join-Path $appDir 'settings-store.mjs') $stage -ErrorAction SilentlyContinue
+Copy-Item (Join-Path $appDir 'icon.png') $stage -ErrorAction SilentlyContinue
 Copy-Item (Join-Path $appDir 'websearch') $stage -Recurse
 Copy-Item (Join-Path $repo 'dist') (Join-Path $stage 'renderer') -Recurse
 

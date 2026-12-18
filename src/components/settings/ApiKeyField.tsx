@@ -57,6 +57,11 @@ export const ApiKeyField = ({ editor }: { editor: ApiKeyEditor }) => {
                 // 修改时没输入就离开，回到已保存的状态
                 if (apiKey && !form.value.trim()) {
                   setEditing(false)
+                  return
+                }
+                // 填了 Key 直接失焦（点别的设置项/关闭窗口前）也自动保存，不用非得按确定
+                if (form.value.trim() && !form.verifying) {
+                  void form.submit()
                 }
               }}
             />

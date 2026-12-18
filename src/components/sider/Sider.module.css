@@ -16,22 +16,52 @@
   justify-content: space-between;
   gap: 8px;
   box-sizing: border-box;
-  height: 48px;
+  height: 54px;
   margin-bottom: 16px;
-  padding: 15px 0 10px 4px;
+  padding: 12px 0 8px 2px;
   flex-shrink: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.brandMark {
+  display: flex;
+  flex-shrink: 0;
+  filter: drop-shadow(0 4px 10px rgba(93, 108, 255, 0.35));
+}
+
+.brandText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.15;
 }
 
 .appName {
   min-width: 0;
-  padding-left: 4px;
   overflow: hidden;
-  font-size: 20px;
-  line-height: 22px;
-  font-weight: 600;
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: var(--dsw-alias-brand-primary);
+  color: var(--dsw-alias-label-primary);
+}
+
+.appTagline {
+  margin-top: 2px;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--dsw-alias-label-tertiary);
 }
 
 .newChat {

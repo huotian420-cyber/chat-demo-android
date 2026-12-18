@@ -12,6 +12,7 @@ import path from 'node:path'
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createSearchService } from './search-service.mjs'
+import { createSettingsStore } from './settings-store.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rendererDir = path.join(__dirname, 'renderer')
@@ -51,17 +52,20 @@ protocol.registerSchemesAsPrivileged([
 ])
 
 let searchService = null
+let settingsStore = null
 let mainWindow = null
 
 function createWindow() {
+  const iconPath = path.join(__dirname, 'icon.png')
   mainWindow = new BrowserWindow({
-    width: 1200,
-    height: 820,
+    width: 1240,
+    height: 840,
     minWidth: 720,
     minHeight: 560,
-    backgroundColor: '#ffffff',
+    backgroundColor: '#0b0e1a',
     autoHideMenuBar: true,
     title: 'DeepSeek Chat',
+    ...(fs.existsSync(iconPath) ? { icon: iconPath } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -127,6 +131,15 @@ app.whenReady().then(() => {
   })
 
   searchService = createSearchService({ dataDir: app.getPath('userData') })
+  settingsStore = createSettingsStore()
+
+  ipcMain.on('settings:getAll', (event) => {
+    event.returnValue = settingsStore.getAll()
+  })
+
+  ipcMain.on('settings:set', (_event, key, value) => {
+    settingsStore.set(key, value)
+  })
 
   ipcMain.handle('search:run', async (event, request) => {
     const payload = request && typeof request === 'object' ? request : {}
@@ -225,6 +238,12 @@ app.whenReady().then(() => {
               searchError: search && search.error,
               backendCount: config && config.backends ? config.backends.length : 0,
               enabled: config && config.enabledBackends,
+              dialogOnStart: !!document.querySelector('[role="dialog"]'),
+              platform: document.documentElement.dataset.platform,
+              bgLoaded: getComputedStyle(root).backgroundImage.includes('url('),
+              hasMainKey: !!(
+                window.desktopBridge.getSettings && window.desktopBridge.getSettings()['chat-demo:api-key']
+              ),
             }
           })()`)
           console.log('SMOKE_RESULT ' + JSON.stringify(seeded))
@@ -359,10 +378,62 @@ app.whenReady().then(() => {
           })()`)
           console.log('SMOKE_MOBILE ' + JSON.stringify(result))
         }
+        if (smokePhase === 4) {
+          smokePhase = 5
+          await new Promise((resolve) => setTimeout(resolve, 800))
+          // 验证 API Key 跨重启：先读上一次进程写下的（加密存储解密后的）值，再写新的测试值
+          const before = settingsStore.getAll()
+          settingsStore.set('chat-demo:api-key', 'sk-smoke-test-only')
+          settingsStore.set('chat-demo:model', 'deepseek-v4-pro')
+          settingsStore.set('chat-demo:api-base-url', 'https://relay.example.com/v1')
+          const after = settingsStore.getAll()
+          console.log(
+            'SMOKE_PERSIST ' +
+              JSON.stringify({
+                hadKeyBefore: typeof before['chat-demo:api-key'] === 'string' && before['chat-demo:api-key'].length > 0,
+                hadModelBefore: before['chat-demo:model'] ?? null,
+                hasKey: after['chat-demo:api-key'] === 'sk-smoke-test-only',
+                model: after['chat-demo:model'],
+                base: after['chat-demo:api-base-url'],
+                hasIcon: fs.existsSync(path.join(__dirname, 'icon.png')),
+                platform: await mainWindow.webContents.executeJavaScript(
+                  'document.documentElement.dataset.platform'
+                ),
+              })
+          )
+        }
+        if (smokePhase === 5) {
+          smokePhase = 6
+          // 回到桌面尺寸，关掉可能开着的设置弹窗，截一张图看外观
+          mainWindow.setSize(1240, 840)
+          await new Promise((resolve) => setTimeout(resolve, 600))
+          await mainWindow.webContents.executeJavaScript(`(async () => {
+            const close = document.querySelector('button[aria-label="关闭"]')
+            if (close) close.click()
+          })()`)
+          await new Promise((resolve) => setTimeout(resolve, 500))
+          const shot = await mainWindow.webContents.capturePage()
+          fs.writeFileSync(path.join(process.env.DSCHAT_SHOT_DIR || app.getPath('userData'), 'smoke-shot.png'), shot.toPNG())
+          const styles = await mainWindow.webContents.executeJavaScript(`(() => {
+            const app = document.querySelector('.ds-app')
+            const sider = document.querySelector('.ds-sider')
+            const welcome = document.querySelector('.ds-welcome')
+            const css = (el) => (el ? getComputedStyle(el).backgroundImage : null)
+            return {
+              appBg: css(app),
+              siderBg: sider ? getComputedStyle(sider).backgroundColor : null,
+              hasLogo: !!document.querySelector('.ds-logo-mark'),
+              hasHero: !!document.querySelector('.ds-welcome [class*="hero"]'),
+              heroText: document.querySelector('.ds-welcome [class*="heroTitle"]')?.textContent || null,
+              textColor: welcome ? getComputedStyle(welcome).color : null,
+            }
+          })()`)
+          console.log('SMOKE_THEME ' + JSON.stringify(styles))
+        }
       } catch (error) {
         console.log('SMOKE_ERROR ' + String(error))
       } finally {
-        if (smokePhase >= 4) {
+        if (smokePhase >= 6) {
           app.quit()
         }
       }

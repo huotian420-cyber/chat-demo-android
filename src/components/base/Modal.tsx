@@ -54,7 +54,7 @@ export const Modal = ({
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
       <div
-        className={clsx(styles.content, className)}
+        className={clsx(styles.content, className, 'ds-modal')}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

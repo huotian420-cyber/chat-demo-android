@@ -16,6 +16,50 @@
   padding: 0 32px 64px;
 }
 
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 26px;
+  text-align: center;
+}
+
+.heroMark {
+  display: flex;
+  margin-bottom: 14px;
+  filter: drop-shadow(0 12px 28px rgba(96, 106, 255, 0.38));
+}
+
+.heroTitle {
+  font-size: 30px;
+  line-height: 38px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  background: linear-gradient(100deg, #8fc7ff 0%, #a99cff 45%, #f3a6ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.heroSubtitle {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-tertiary);
+  letter-spacing: 0.04em;
+}
+
+.inputCard {
+  width: 100%;
+  padding: 0;
+}
+
+@media not all and (min-width: 768px) {
+  .hero {
+    display: none;
+  }
+}
+
 .greeting {
   display: flex;
   align-items: center;

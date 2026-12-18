@@ -8,6 +8,8 @@
  * - 其它（含子路径的网关）→ 按官方结构补 /anthropic/v1
  */
 
+import { getDesktopBridge } from './desktop.js'
+
 const KEY = 'chat-demo:api-base-url'
 
 export const DEFAULT_API_ORIGIN = __API_ORIGIN__
@@ -26,6 +28,19 @@ export const isOfficialApi = (): boolean => {
 }
 
 export const readApiBase = (): string => {
+  // 桌面端主进程的 settings.json 优先
+  const bridge = getDesktopBridge()
+  if (bridge?.getSettings) {
+    try {
+      const main = bridge.getSettings()
+      const value = main?.[KEY]
+      if (typeof value === 'string' && value.trim()) {
+        return normalizeApiBase(value)
+      }
+    } catch {
+      // 退回 localStorage
+    }
+  }
   try {
     return normalizeApiBase(localStorage.getItem(KEY) ?? '') || DEFAULT_API_ORIGIN
   } catch {
@@ -43,6 +58,12 @@ export const writeApiBase = (value: string) => {
     }
   } catch {
     // 存储不可用时仅本次会话生效
+  }
+  try {
+    const bridge = getDesktopBridge()
+    bridge?.setSetting?.(KEY, normalized || '')
+  } catch {
+    // 主进程写失败不影响本次会话
   }
   return normalized || DEFAULT_API_ORIGIN
 }

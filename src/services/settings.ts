@@ -51,6 +51,18 @@ const KEYS = {
 } as const
 
 const read = (key: string) => {
+  // 桌面端以主进程 settings.json 为准（它才保证跨启动持久化，API Key 加密存）
+  const bridge = getDesktopBridge()
+  if (bridge?.getSettings) {
+    try {
+      const main = bridge.getSettings()
+      if (main && main[key] !== undefined && main[key] !== null) {
+        return main[key]
+      }
+    } catch {
+      // 主进程读失败时退回 localStorage
+    }
+  }
   try {
     return localStorage.getItem(key)
   } catch {
@@ -67,6 +79,42 @@ const write = (key: string, value: string | null) => {
     }
   } catch {
     // 存储不可用时只在内存中生效
+  }
+  try {
+    getDesktopBridge()?.setSetting?.(key, value)
+  } catch {
+    // 主进程写失败不影响本次会话
+  }
+}
+
+/**
+ * 迁移：老版本只把设置写在 localStorage 里。桌面端启动时把本地已有、主进程还没有的键补写过去。
+ * 在 main.tsx 里调用（此时 preload 的桌面桥已就绪）。
+ */
+export const migrateSettingsToDesktop = () => {
+  const bridge = getDesktopBridge()
+  if (!bridge?.getSettings || !bridge.setSetting) {
+    return
+  }
+  let main: Record<string, string | null>
+  try {
+    main = bridge.getSettings() ?? {}
+  } catch {
+    return
+  }
+  const keys = [...Object.values(KEYS), 'chat-demo:api-base-url']
+  for (const key of keys) {
+    if (main[key] !== undefined) {
+      continue
+    }
+    try {
+      const value = localStorage.getItem(key)
+      if (value !== null) {
+        bridge.setSetting(key, value)
+      }
+    } catch {
+      // 忽略单个键的迁移失败
+    }
   }
 }
 

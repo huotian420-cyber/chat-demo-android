@@ -57,7 +57,7 @@ export const ContextBar = ({
 
   return (
     <>
-      <div className={styles.bar}>
+      <div className={`${styles.bar} ds-context-bar`}>
         <button
           type="button"
           className={styles.usage}

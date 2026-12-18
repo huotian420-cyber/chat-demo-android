@@ -6,7 +6,7 @@
 - 上游版本：`chat-demo` v0.1.4（commit `cdf9617`）
 - 本仓产物：`dist/`（静态站点，可直接打开 `dist/index.html`）+ `deepseek-chat-demo.apk`
 - APK：`versionCode 11` / `versionName 1.9.1`，包名 `io.github.huotian.dschat`
-- Windows 版：`desktop/`（Electron 壳 + 本地聚合搜索 + 对话记录搜索 + 上下文压缩/长期记忆 + 多模型），发布在 [Releases](https://github.com/huotian420-cyber/chat-demo-android/releases)（`win-v1.1`，解压运行 `DeepSeekChat.exe`）
+- Windows 版：`desktop/`（Electron 壳 + 本地聚合搜索 + 对话记录搜索 + 上下文压缩/长期记忆 + 多模型），发布在 [Releases](https://github.com/huotian420-cyber/chat-demo-android/releases)（`win-v1.2`，解压运行 `DeepSeekChat.exe`）
 - 首次使用：打开后在「设置」里填 DeepSeek API Key。数据（会话、附件、设置）只存在本机。
 
 ## 升级不会丢聊天记录
@@ -158,9 +158,14 @@ Electron 壳，复用同一套前端源码，多了两块：
 - **多模型切换**：与安卓同一套，模型列表来自中转站 `/models`，可在输入框下方或设置里切换；
   官方模型走扩展协议，其它模型走标准 Anthropic 协议。
 - **自定义 API 地址**：与安卓同一套（设置 → API 与搜索），支持中转站或 Anthropic 兼容服务。
+- **设置跨启动持久化（v1.2）**：设置写到 `%APPDATA%\deepseek-chat-desktop\settings.json`，
+  API Key 用系统安全存储加密；老版本存在 localStorage 的设置启动时自动迁移。
+  API Key 校验失败（中转站没有 `/models` 等）也会先保存并提示，不再丢。
+- **外观（v1.2）**：自定义 logo（侧边栏 / 欢迎页 / 窗口图标 / 网页 favicon）+ 深色玻璃拟态界面，
+  背景用 `src/assets/background.jpg`；仅桌面端生效，安卓/网页保持原样。
 
 构建：`pwsh desktop/build-desktop.ps1 -Zip`（需要 `toolchain/electron33` 与 `@electron/asar`）。
-发布：GitHub Releases `win-v1.1` → `DeepSeekChat-win-x64.zip`（112MB），解压运行 `DeepSeekChat.exe`。
+发布：GitHub Releases `win-v1.2` → `DeepSeekChat-win-x64.zip`（112MB），解压运行 `DeepSeekChat.exe`。
 源码目录：`desktop/app/`（main/preload/search-service/websearch/renderer），`desktop/release/` 不进 git。
 
 ## 目录

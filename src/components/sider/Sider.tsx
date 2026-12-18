@@ -12,6 +12,7 @@ import { Modal } from '../base/Modal.js'
 import { showToast } from '../base/toastState.js'
 import { openSettings } from '../settings/settingsDialogState.js'
 import { closeMobileSider, useMobileSider } from './mobileSiderState.js'
+import { LogoMark } from '../base/Logo.js'
 import { openSessionSearch } from '../session/sessionSearchState.js'
 import { SessionItem } from './SessionItem.js'
 import styles from './Sider.module.css'
@@ -51,9 +52,17 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
   }, [])
 
   return (
-    <div className={clsx(styles.sider, mobile && styles.mobile)}>
+    <div className={clsx(styles.sider, mobile && styles.mobile, 'ds-sider')}>
       <div className={styles.top}>
-        <div className={styles.appName}>{t('appName')}</div>
+        <div className={styles.brand}>
+          <span className={styles.brandMark}>
+            <LogoMark size={34} />
+          </span>
+          <span className={styles.brandText}>
+            <span className={styles.appName}>{t('appName')}</span>
+            <span className={styles.appTagline}>{t('appTagline')}</span>
+          </span>
+        </div>
         <IconButton
           size="m"
           icon={<IconPanelLeftOutline16 />}
