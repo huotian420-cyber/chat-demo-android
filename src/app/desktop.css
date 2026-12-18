@@ -426,3 +426,144 @@ html[data-platform] ::-webkit-scrollbar-track {
 }
 
 
+
+/* ============================================================
+ * PC 端专属精修：去掉生硬的 1px 描边（“网页表单感”），
+ * 改成柔光、渐变、内高光的分层玻璃质感。
+ * 只作用于 data-platform="desktop"，安卓保持原样。
+ * ============================================================ */
+
+html[data-platform='desktop'] .ds-sider {
+  border-right: none;
+  box-shadow:
+    1px 0 0 rgba(255, 255, 255, 0.05),
+    18px 0 50px rgba(0, 0, 0, 0.28);
+}
+
+html[data-platform='desktop'] .ds-sider button[class*='newChat-'] {
+  border: none;
+  background: linear-gradient(135deg, #2b6cf6 0%, #2563eb 46%, #0ea5e9 100%);
+  box-shadow:
+    0 10px 26px rgba(14, 100, 235, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.18);
+}
+
+html[data-platform='desktop'] .ds-sider button[class*='newChat-']:hover {
+  box-shadow:
+    0 14px 32px rgba(14, 100, 235, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.18);
+}
+
+/* 上下文用量条：无边框的雾面胶囊 */
+html[data-platform='desktop'] .ds-context-bar {
+  border: none;
+  background: linear-gradient(180deg, rgba(17, 34, 60, 0.72), rgba(10, 22, 42, 0.6));
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.2);
+}
+
+html[data-platform='desktop'] .ds-context-bar [class*='compactButton-'] {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+
+  &:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.12);
+  }
+}
+
+/* 输入框：无描边，靠投影和内高光分层；聚焦时蓝色柔光而不是硬框 */
+html[data-platform='desktop'] .ds-chat-input {
+  border: none;
+  background: linear-gradient(180deg, rgba(18, 32, 58, 0.9), rgba(9, 19, 38, 0.86));
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.45),
+    0 2px 8px rgba(0, 0, 0, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.25);
+
+  &:focus-within {
+    border: none;
+    box-shadow:
+      0 24px 60px rgba(0, 0, 0, 0.45),
+      0 0 0 2px rgba(59, 130, 246, 0.38),
+      0 0 36px rgba(37, 99, 235, 0.26),
+      inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  }
+}
+
+/* 输入框内的开关与模型选择器：胶囊底没有边框，只有淡透明 */
+html[data-platform='desktop'] .ds-chat-input [class*='selector'] {
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* 弹窗：无描边的深色渐变面板 */
+html[data-platform='desktop'] .ds-modal {
+  border: none;
+  background: linear-gradient(180deg, rgba(16, 32, 58, 0.97), rgba(7, 16, 32, 0.97));
+  box-shadow:
+    0 36px 100px rgba(0, 0, 0, 0.62),
+    0 0 0 1px rgba(255, 255, 255, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3);
+}
+
+/* 弹窗里的输入框 / 下拉框：去掉边框，改用柔和底色 + 聚焦光环 */
+html[data-platform='desktop'] .ds-modal input,
+html[data-platform='desktop'] .ds-modal select {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition:
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
+
+  &:focus {
+    border-color: transparent;
+    background: rgba(255, 255, 255, 0.075);
+    box-shadow:
+      inset 0 1px 2px rgba(0, 0, 0, 0.25),
+      0 0 0 2px rgba(59, 130, 246, 0.55);
+  }
+}
+
+/* 描边按钮（设置里的刷新 / 使用 / 导出等）：改成无边框的轻表面按钮 */
+html[data-platform='desktop'] .ds-modal button[class*='outlined-'] {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+
+  &:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.13);
+  }
+}
+
+html[data-platform='desktop'] .ds-modal button[class*='dangerOutlined-'] {
+  border-color: transparent;
+  background: rgba(255, 107, 129, 0.1);
+
+  &:hover:not(:disabled) {
+    background: rgba(255, 107, 129, 0.18);
+  }
+}
+
+/* 模型管理列表：去掉外框，用更轻的内嵌面板 */
+html[data-platform='desktop'] .ds-modal [class*='modelList-'] {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.035);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+/* 用户气泡：无描边，玻璃渐变加柔和投影 */
+html[data-platform='desktop'] [class*='bubble'] {
+  border: none;
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.16);
+}

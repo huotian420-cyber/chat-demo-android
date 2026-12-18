@@ -315,6 +315,32 @@ app.whenReady().then(() => {
             }
           })()`)
           console.log('SMOKE_SETTINGS ' + JSON.stringify(result))
+          // 模型隐藏 / 恢复：在设置面板里点掉一个模型，确认下拉里消失、能恢复
+          const hideResult = await mainWindow.webContents.executeJavaScript(`(async () => {
+            const panel = document.querySelector('[role="tabpanel"]')
+            const rows = panel ? Array.from(panel.querySelectorAll('[class*="modelListItem-"]')) : []
+            const before = rows.map((row) => row.innerText.split('\\n')[0].trim())
+            const row = rows.find((item) => item.innerText.includes('deepseek-flash'))
+            if (!row) return { error: 'model row not found', before }
+            const hideButton = row.querySelector('button')
+            hideButton.click()
+            await new Promise((resolve) => setTimeout(resolve, 300))
+            const select = document.querySelector('[role="tabpanel"] select[aria-label="模型"]')
+            const after = select ? Array.from(select.options).map((o) => o.value) : []
+            const restore = Array.from(document.querySelectorAll('[role="tabpanel"] button'))
+              .find((b) => (b.innerText || '').includes('恢复隐藏的模型'))
+            const hiddenButtonVisible = !!restore
+            const hiddenInMain = window.desktopBridge.getSettings()['chat-demo:hidden-models'] || null
+            // 不点恢复：让“已隐藏”状态在下一轮 reload 后仍生效，验证持久化
+            return {
+              before,
+              after,
+              hiddenButtonVisible,
+              hiddenInMain,
+              modelAfter: localStorage.getItem('chat-demo:model'),
+            }
+          })()`)
+          console.log('SMOKE_HIDE_MODEL ' + JSON.stringify(hideResult))
           // 下一阶段：缩到手机宽度，检查模型选择器不再遮挡语音/文件/发送
           mainWindow.setMinimumSize(320, 400)
           mainWindow.setSize(390, 844)
@@ -461,9 +487,37 @@ app.whenReady().then(() => {
                 color: ts.color,
                 borderWidth: ts.borderTopWidth,
               } : null,
+              // 边框精修后的实际取值：输入框/弹窗应无描边
+              borderPolish: {
+                inputBorder: getComputedStyle(document.querySelector('.ds-chat-input')).borderTopWidth,
+                inputShadow: getComputedStyle(document.querySelector('.ds-chat-input')).boxShadow.slice(0, 80),
+              },
             }
           })()`)
           console.log('SMOKE_THEME ' + JSON.stringify(styles))
+          // 最后一轮：重新打开设置，验证隐藏状态跨 reload 仍生效；然后恢复隐藏项
+          const restored = await mainWindow.webContents.executeJavaScript(`(async () => {
+            const buttons = Array.from(document.querySelectorAll('button'))
+            const settingsButton = buttons.find((b) => (b.innerText || '').trim() === '设置')
+            if (!settingsButton) return { error: 'settings button not found' }
+            settingsButton.click()
+            await new Promise((resolve) => setTimeout(resolve, 500))
+            const tab = Array.from(document.querySelectorAll('button[role="tab"]'))
+              .find((b) => (b.innerText || '').includes('API 与搜索'))
+            tab.click()
+            await new Promise((resolve) => setTimeout(resolve, 700))
+            const panel = document.querySelector('[role="tabpanel"]')
+            const select = panel.querySelector('select[aria-label="模型"]')
+            const options = Array.from(select.options).map((o) => o.value)
+            const restore = Array.from(panel.querySelectorAll('button'))
+              .find((b) => (b.innerText || '').includes('恢复隐藏的模型'))
+            const hiddenBefore = !!restore
+            if (restore) restore.click()
+            await new Promise((resolve) => setTimeout(resolve, 300))
+            const optionsAfter = Array.from(select.options).map((o) => o.value)
+            return { options, hiddenBefore, optionsAfter, mainHidden: window.desktopBridge.getSettings()['chat-demo:hidden-models'] || null }
+          })()`)
+          console.log('SMOKE_HIDE_PERSIST ' + JSON.stringify(restored))
         }
       } catch (error) {
         console.log('SMOKE_ERROR ' + String(error))

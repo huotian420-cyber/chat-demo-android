@@ -235,5 +235,10 @@ export const zh = {
   settingsModelManual: '或手动输入模型名',
   settingsModelManualPlaceholder: '例如 claude-sonnet-4-5 / gpt-4o',
   settingsModelSave: '使用',
+  settingsModelCurrent: '当前',
+  settingsModelHide: '隐藏这个模型',
+  settingsModelHidden: '已隐藏 {count} 个模型',
+  settingsModelRestore: '恢复隐藏的模型',
 } as const
+
 

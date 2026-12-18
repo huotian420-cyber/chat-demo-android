@@ -246,5 +246,10 @@ export const en = {
   settingsModelManual: 'Or type a model name',
   settingsModelManualPlaceholder: 'e.g. claude-sonnet-4-5 / gpt-4o',
   settingsModelSave: 'Use',
+  settingsModelCurrent: 'Current',
+  settingsModelHide: 'Hide this model',
+  settingsModelHidden: '{count} models hidden',
+  settingsModelRestore: 'Restore hidden models',
 } satisfies Record<keyof typeof zh, string>
+
 

@@ -2,7 +2,14 @@ import { useEffect, useState } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import { ApiError, fetchModelIds } from '../../services/api/client.js'
 import { classifyApiError } from '../../services/api/errors.js'
-import { setModel, setModels, useSettings } from '../../services/settings.js'
+import {
+  hideModel,
+  restoreHiddenModels,
+  setModel,
+  setModels,
+  useSettings,
+} from '../../services/settings.js'
+import { IconTrashOutline16 } from '../base/icons.js'
 import { Button } from '../base/Button.js'
 import styles from './Settings.module.css'
 
@@ -16,6 +23,7 @@ export const ModelSettings = () => {
   const apiKey = useSettings((state) => state.apiKey)
   const model = useSettings((state) => state.model)
   const models = useSettings((state) => state.models)
+  const hiddenModels = useSettings((state) => state.hiddenModels)
   const [manual, setManual] = useState('')
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -96,6 +104,43 @@ export const ModelSettings = () => {
         {error ? <div className={styles.modelError}>{error}</div> : null}
         {models.length === 0 ? (
           <div className={styles.description}>{t('settingsModelEmpty')}</div>
+        ) : null}
+        {models.length > 1 ? (
+          <div className={styles.modelList}>
+            {models.map((id) => (
+              <div key={id} className={styles.modelListItem}>
+                <span className={styles.modelListName} title={id}>
+                  {id}
+                </span>
+                {id === model ? (
+                  <span className={styles.modelListCurrent}>{t('settingsModelCurrent')}</span>
+                ) : null}
+                <button
+                  type="button"
+                  className={styles.modelListRemove}
+                  aria-label={t('settingsModelHide')}
+                  title={t('settingsModelHide')}
+                  onClick={() => hideModel(id)}
+                >
+                  <IconTrashOutline16 />
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : null}
+        {hiddenModels.length > 0 ? (
+          <div className={styles.modelHiddenRow}>
+            <span className={styles.description}>
+              {t('settingsModelHidden', { count: hiddenModels.length })}
+            </span>
+            <button
+              type="button"
+              className={styles.modelRestore}
+              onClick={() => restoreHiddenModels()}
+            >
+              {t('settingsModelRestore')}
+            </button>
+          </div>
         ) : null}
         <div className={styles.modelManualRow}>
           <input

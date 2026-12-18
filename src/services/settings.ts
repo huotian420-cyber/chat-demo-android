@@ -32,6 +32,8 @@ type Settings = {
   model: string
   /** 从 GET /models 拉到的可选模型（含官方默认） */
   models: string[]
+  /** 用户隐藏的模型：刷新列表时不再出现，可一键恢复 */
+  hiddenModels: string[]
 }
 const KEYS = {
   apiKey: 'chat-demo:api-key',
@@ -48,6 +50,7 @@ const KEYS = {
   searchMode: 'chat-demo:search-mode',
   model: 'chat-demo:model',
   models: 'chat-demo:models',
+  hiddenModels: 'chat-demo:hidden-models',
 } as const
 
 const read = (key: string) => {
@@ -174,11 +177,32 @@ const initialSearchMode = (): 'local' | 'builtin' => {
 
 const initialModel = (): string => read(KEYS.model)?.trim() || DEFAULT_MODEL
 
+const readHiddenModels = (): string[] => {
+  try {
+    const saved: unknown = JSON.parse(read(KEYS.hiddenModels) ?? '[]')
+    if (Array.isArray(saved)) {
+      return [
+        ...new Set(
+          saved
+            .filter((item): item is string => typeof item === 'string' && !!item.trim())
+            .map((item) => item.trim())
+        ),
+      ]
+    }
+  } catch {
+    // 坏数据按空处理
+  }
+  return []
+}
+
 const initialModels = (): string[] => {
+  const hidden = new Set(readHiddenModels())
   try {
     const saved: unknown = JSON.parse(read(KEYS.models) ?? 'null')
     if (Array.isArray(saved)) {
-      const ids = saved.filter((item): item is string => typeof item === 'string' && !!item.trim())
+      const ids = saved
+        .filter((item): item is string => typeof item === 'string' && !!item.trim())
+        .filter((item) => !hidden.has(item))
       if (ids.length > 0) {
         return ids
       }
@@ -186,7 +210,8 @@ const initialModels = (): string[] => {
   } catch {
     // 坏数据按默认处理
   }
-  return DEFAULT_MODELS
+  const defaults = DEFAULT_MODELS.filter((item) => !hidden.has(item))
+  return defaults.length > 0 ? defaults : [DEFAULT_MODEL]
 }
 
 export const useSettings = create<Settings>(() => ({
@@ -204,6 +229,7 @@ export const useSettings = create<Settings>(() => ({
   searchMode: initialSearchMode(),
   model: initialModel(),
   models: initialModels(),
+  hiddenModels: readHiddenModels(),
 }))
 
 export const setLocale = (locale: Locale) => {
@@ -272,23 +298,65 @@ export const setSearchMode = (searchMode: 'local' | 'builtin') => {
 /** 当前聊天模型；传空串回到默认模型 */
 export const setModel = (model: string) => {
   const value = model.trim() || DEFAULT_MODEL
+  const state = useSettings.getState()
+  const models = state.models.includes(value) ? state.models : [value, ...state.models]
+  const hiddenModels = state.hiddenModels.filter((item) => item !== value)
   write(KEYS.model, value)
-  useSettings.setState({ model: value })
+  write(KEYS.models, JSON.stringify(models))
+  if (hiddenModels.length !== state.hiddenModels.length) {
+    write(KEYS.hiddenModels, JSON.stringify(hiddenModels))
+  }
+  useSettings.setState({ model: value, models, hiddenModels })
 }
 
 /** 记录从接口拉到的模型列表（去重，保留顺序），并确保当前模型在列表里 */
 export const setModels = (models: string[]) => {
+  const state = useSettings.getState()
+  const hidden = new Set(state.hiddenModels)
   const ids: string[] = []
   for (const item of models) {
     const id = item.trim()
-    if (id && !ids.includes(id)) {
+    if (id && !ids.includes(id) && !hidden.has(id)) {
       ids.push(id)
     }
   }
-  const current = useSettings.getState().model
-  if (current && !ids.includes(current)) {
+  const current = state.model
+  if (current && !hidden.has(current) && !ids.includes(current)) {
     ids.unshift(current)
   }
   write(KEYS.models, JSON.stringify(ids))
   useSettings.setState({ models: ids })
+}
+
+/** 从模型列表里隐藏一个模型；最后一个模型不允许隐藏。当前模型被隐藏时自动切到剩余的第一个 */
+export const hideModel = (model: string): boolean => {
+  const id = model.trim()
+  const state = useSettings.getState()
+  if (!id || !state.models.includes(id) || state.models.length <= 1) {
+    return false
+  }
+  const models = state.models.filter((item) => item !== id)
+  const hiddenModels = state.hiddenModels.includes(id)
+    ? state.hiddenModels
+    : [...state.hiddenModels, id]
+  const nextModel = state.model === id ? models[0] : state.model
+  write(KEYS.models, JSON.stringify(models))
+  write(KEYS.hiddenModels, JSON.stringify(hiddenModels))
+  if (nextModel !== state.model) {
+    write(KEYS.model, nextModel)
+  }
+  useSettings.setState({ models, hiddenModels, model: nextModel })
+  return true
+}
+
+/** 恢复所有被隐藏的模型（追加到当前列表末尾） */
+export const restoreHiddenModels = () => {
+  const state = useSettings.getState()
+  if (state.hiddenModels.length === 0) {
+    return
+  }
+  const models = [...state.models, ...state.hiddenModels.filter((id) => !state.models.includes(id))]
+  write(KEYS.hiddenModels, '[]')
+  write(KEYS.models, JSON.stringify(models))
+  useSettings.setState({ hiddenModels: [], models })
 }
