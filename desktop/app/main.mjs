@@ -419,6 +419,26 @@ app.whenReady().then(() => {
             const sider = document.querySelector('.ds-sider')
             const welcome = document.querySelector('.ds-welcome')
             const css = (el) => (el ? getComputedStyle(el).backgroundImage : null)
+            // 新对话按钮：加号与文字应当垂直居中对齐、左右留白均衡
+            const newBtn = sider ? sider.querySelector('button[class*="newChat-"]') : null
+            const icon = newBtn ? newBtn.querySelector('span[class*="newChatIcon-"]') : null
+            const nb = newBtn ? newBtn.getBoundingClientRect() : null
+            const ib = icon ? icon.getBoundingClientRect() : null
+            const tr = document.createRange()
+            if (newBtn) {
+              tr.selectNodeContents(newBtn)
+            }
+            const textRect = newBtn ? Array.from(newBtn.childNodes).filter((n) => n.nodeType === 3 && n.textContent.trim()).length
+              ? (() => {
+                  const range = document.createRange()
+                  const textNode = Array.from(newBtn.childNodes).find((n) => n.nodeType === 3 && n.textContent.trim())
+                  range.selectNodeContents(textNode)
+                  return range.getBoundingClientRect()
+                })()
+              : null
+            : null
+            const toggle = document.querySelector('.ds-chat-input button[class*="toggle-"]')
+            const ts = toggle ? getComputedStyle(toggle) : null
             return {
               appBg: css(app),
               siderBg: sider ? getComputedStyle(sider).backgroundColor : null,
@@ -426,6 +446,21 @@ app.whenReady().then(() => {
               hasHero: !!document.querySelector('.ds-welcome [class*="hero"]'),
               heroText: document.querySelector('.ds-welcome [class*="heroTitle"]')?.textContent || null,
               textColor: welcome ? getComputedStyle(welcome).color : null,
+              newChat: nb && ib && textRect ? {
+                button: { x: Math.round(nb.x), w: Math.round(nb.width), h: Math.round(nb.height) },
+                icon: { centerX: Math.round(ib.x + ib.width / 2), centerY: Math.round(ib.y + ib.height / 2), w: Math.round(ib.width) },
+                text: { left: Math.round(textRect.left), right: Math.round(textRect.right), centerY: Math.round(textRect.top + textRect.height / 2) },
+                iconLeftOfText: ib.right <= textRect.left + 2,
+                verticallyCentered: Math.abs((ib.y + ib.height / 2) - (textRect.top + textRect.height / 2)) <= 2,
+                // 整个「图标 + 文字」组合相对按钮居中（两侧留白相等）
+                groupCentered: Math.abs((ib.x + textRect.right) / 2 - (nb.x + nb.width / 2)) <= 3,
+              } : null,
+              toggleStyle: ts ? {
+                borderColor: ts.borderTopColor,
+                backgroundColor: ts.backgroundColor,
+                color: ts.color,
+                borderWidth: ts.borderTopWidth,
+              } : null,
             }
           })()`)
           console.log('SMOKE_THEME ' + JSON.stringify(styles))

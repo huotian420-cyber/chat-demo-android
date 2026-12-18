@@ -92,14 +92,19 @@ html[data-platform] .ds-sider {
   box-shadow: 12px 0 40px rgba(0, 0, 0, 0.18);
 }
 
-html[data-platform] .ds-sider [class*='newChat'] {
+/* 注意：button[class*='newChat-'] 会同时命中 newChatIcon，导致图标 span 也吃到按钮的
+   padding / 高度 / 阴影规则、整体重心偏掉。这里统一用 button 限定，只作用于按钮本体。 */
+html[data-platform] .ds-sider button[class*='newChat-'] {
+  position: relative;
   height: 42px;
+  padding: 0 16px;
   border-radius: 14px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: linear-gradient(120deg, #1d4ed8 0%, #2563eb 55%, #0ea5e9 100%);
   color: #fff;
   font-weight: 600;
   box-shadow: 0 8px 22px rgba(37, 99, 235, 0.32);
+  gap: 6px;
 
   &:hover {
     box-shadow: 0 10px 28px rgba(37, 99, 235, 0.46);
@@ -107,7 +112,24 @@ html[data-platform] .ds-sider [class*='newChat'] {
   }
 }
 
-html[data-platform] .ds-sider [class*='settings'] {
+/* 加号：去掉原组件的右外边距，与文字在 flex 里整体居中 */
+html[data-platform] .ds-sider span[class*='newChatIcon-'] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  /* 间距由按钮的 gap 统一控制，避免 margin-right + gap 叠加导致整体偏移 */
+  margin-right: 0;
+
+  svg {
+    display: block;
+  }
+}
+
+html[data-platform] .ds-sider button[class*='settings-'] {
   border-radius: 12px;
 }
 
@@ -200,20 +222,29 @@ html[data-platform] .ds-chat-input textarea {
   }
 }
 
-html[data-platform] .ds-chat-input [class*='toggle'] {
-  border-color: rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.04);
-  color: #cdd3ee;
+/* 深度思考 / 智能搜索开关：去掉描边与底色，做成轻量的文字+图标按钮；
+   选中态只换文字/图标颜色 + 轻微底色，不再出现“黑框” */
+html[data-platform] .ds-chat-input button[class*='toggle-'] {
+  border-color: transparent;
+  background: transparent;
+  color: #aeb9d6;
+  padding: 0 10px;
+  gap: 5px;
 
-  &:hover {
-    background: rgba(255, 255, 255, 0.1);
+  &:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.07);
+    color: #e6ecff;
   }
 }
 
-html[data-platform] .ds-chat-input [class*='toggle'][class*='selected'] {
-  border-color: rgba(59, 130, 246, 0.55);
-  background: rgba(37, 99, 235, 0.24);
-  color: #bfdbfe;
+html[data-platform] .ds-chat-input button[class*='toggle-'][class*='selected'] {
+  border-color: transparent;
+  background: rgba(37, 99, 235, 0.16);
+  color: #93c5fd;
+
+  &:hover:not(:disabled) {
+    background: rgba(37, 99, 235, 0.24);
+  }
 }
 
 html[data-platform] .ds-chat-input [class*='selector'] {
@@ -393,4 +424,5 @@ html[data-platform] ::-webkit-scrollbar-track {
     border-radius: 20px 20px 0 0;
   }
 }
+
 
