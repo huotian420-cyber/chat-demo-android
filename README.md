@@ -5,8 +5,8 @@
 
 - 上游版本：`chat-demo` v0.1.4（commit `cdf9617`）
 - 本仓产物：`dist/`（静态站点，可直接打开 `dist/index.html`）+ `deepseek-chat-demo.apk`
-- APK：`versionCode 11` / `versionName 1.9.1`，包名 `io.github.huotian.dschat`
-- Windows 版：`desktop/`（Electron 壳 + 本地聚合搜索 + 对话记录搜索 + 上下文压缩/长期记忆 + 多模型），发布在 [Releases](https://github.com/huotian420-cyber/chat-demo-android/releases)（`win-v1.2`，解压运行 `DeepSeekChat.exe`）
+- APK：`versionCode 12` / `versionName 2.0`，包名 `io.github.huotian.dschat`
+- Windows 版：`desktop/`（Electron 壳 + 本地聚合搜索 + 对话记录搜索 + 上下文压缩/长期记忆 + 多模型），发布在 [Releases](https://github.com/huotian420-cyber/chat-demo-android/releases)（`win-v1.3`，解压运行 `DeepSeekChat.exe`）
 - 首次使用：打开后在「设置」里填 DeepSeek API Key。数据（会话、附件、设置）只存在本机。
 
 ## 升级不会丢聊天记录
@@ -161,11 +161,11 @@ Electron 壳，复用同一套前端源码，多了两块：
 - **设置跨启动持久化（v1.2）**：设置写到 `%APPDATA%\deepseek-chat-desktop\settings.json`，
   API Key 用系统安全存储加密；老版本存在 localStorage 的设置启动时自动迁移。
   API Key 校验失败（中转站没有 `/models` 等）也会先保存并提示，不再丢。
-- **外观（v1.2）**：自定义 logo（侧边栏 / 欢迎页 / 窗口图标 / 网页 favicon）+ 深色玻璃拟态界面，
-  背景用 `src/assets/background.jpg`；仅桌面端生效，安卓/网页保持原样。
+- **外观（v1.2 / v2.0）**：自定义 logo（侧边栏 / 欢迎页 / 窗口图标 / 应用图标 / favicon）+ 深蓝玻璃拟态界面，
+  背景用 `src/assets/background.jpg`；桌面端与安卓统一深蓝配色（原先的蓝紫已全部换掉），网页版保持原样式。
 
 构建：`pwsh desktop/build-desktop.ps1 -Zip`（需要 `toolchain/electron33` 与 `@electron/asar`）。
-发布：GitHub Releases `win-v1.2` → `DeepSeekChat-win-x64.zip`（112MB），解压运行 `DeepSeekChat.exe`。
+发布：GitHub Releases `win-v1.3` → `DeepSeekChat-win-x64.zip`（112MB），解压运行 `DeepSeekChat.exe`。
 源码目录：`desktop/app/`（main/preload/search-service/websearch/renderer），`desktop/release/` 不进 git。
 
 ## 目录
@@ -183,6 +183,7 @@ deepseek-chat-demo.apk  已签名安装包
 ## 许可
 
 上游 MIT，见 `LICENSE`。APK 内也保留了该文件。
+
 
 
 
