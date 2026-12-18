@@ -62,7 +62,7 @@ function createWindow() {
     height: 840,
     minWidth: 720,
     minHeight: 560,
-    backgroundColor: '#0b0e1a',
+    backgroundColor: '#071426',
     autoHideMenuBar: true,
     title: 'DeepSeek Chat',
     ...(fs.existsSync(iconPath) ? { icon: iconPath } : {}),

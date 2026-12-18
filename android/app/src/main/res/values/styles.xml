@@ -13,6 +13,9 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <item name="android:windowBackground">#071426</item>
+        <item name="android:statusBarColor">#071426</item>
+        <item name="android:navigationBarColor">#071426</item>
     </style>
 
 
@@ -20,3 +23,4 @@
         <item name="android:background">@drawable/splash</item>
     </style>
 </resources>
+

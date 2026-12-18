@@ -23,6 +23,12 @@ export const useTheme = (): Theme => {
 }
 
 const syncPageBackground = () => {
+  // 桌面端 / 安卓用固定深蓝主题：不要被主题色同步覆盖成透明
+  if (document.documentElement.dataset.platform) {
+    document.documentElement.style.backgroundColor = '#071426'
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#071426')
+    return
+  }
   const backgroundColor = getComputedStyle(document.body).backgroundColor
   document.documentElement.style.backgroundColor = backgroundColor
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', backgroundColor)

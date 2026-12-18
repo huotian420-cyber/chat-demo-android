@@ -19,9 +19,9 @@ export const LogoMark = ({ size = 32 }: { size?: number }) => {
     >
       <defs>
         <linearGradient id={gradient} x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#7CC4FF" />
-          <stop offset="0.45" stopColor="#7A6BFF" />
-          <stop offset="1" stopColor="#F08BFF" />
+          <stop stopColor="#38BDF8" />
+          <stop offset="0.45" stopColor="#2563EB" />
+          <stop offset="1" stopColor="#1E3A8A" />
         </linearGradient>
         <linearGradient id={shine} x1="8" y1="6" x2="56" y2="40" gradientUnits="userSpaceOnUse">
           <stop stopColor="#FFFFFF" stopOpacity="0.38" />
@@ -46,3 +46,6 @@ export const LogoMark = ({ size = 32 }: { size?: number }) => {
     </svg>
   )
 }
+
+
+

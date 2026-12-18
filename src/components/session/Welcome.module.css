@@ -27,7 +27,7 @@
 .heroMark {
   display: flex;
   margin-bottom: 14px;
-  filter: drop-shadow(0 12px 28px rgba(96, 106, 255, 0.38));
+  filter: drop-shadow(0 12px 28px rgba(37, 99, 235, 0.42));
 }
 
 .heroTitle {
@@ -35,7 +35,7 @@
   line-height: 38px;
   font-weight: 700;
   letter-spacing: 0.01em;
-  background: linear-gradient(100deg, #8fc7ff 0%, #a99cff 45%, #f3a6ff 100%);
+  background: linear-gradient(100deg, #7dd3fc 0%, #60a5fa 45%, #3b82f6 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -110,3 +110,5 @@
     user-select: none;
   }
 }
+
+
