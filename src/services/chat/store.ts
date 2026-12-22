@@ -40,7 +40,7 @@ import {
 import { addMemories, formatMemories } from '../memory.js'
 import { getDesktopBridge } from '../desktop.js'
 import { runLocalSearch } from '../localSearch.js'
-import { DEFAULT_MODEL, isDeepseekModel } from '../model.js'
+import { DEFAULT_MODEL, isDeepseekModel, isOfficialDeepseekModel } from '../model.js'
 import {
   applyEvent,
   canContinueReply,
@@ -68,6 +68,13 @@ const SYSTEM_PROMPT = '该助手为DeepSeek，由深度求索公司创造。'
 const SESSION_CACHE_LIMIT = 5
 /** 安全审核固定开启，所有请求都走扩展模式 */
 const SAFETY_CHECK = { level: 'high' } as const
+/**
+ * 服务端拒绝请求里的搜索工具（400）时返回 true。中转站报错文案五花八门，
+ * 有的只说 "invalid request"；调用点已先排除了上下文超限和附件问题，这里只要 400 就当作
+ * 工具被拒，降级重试一次不带 tools 的请求——重试还失败就把真实错误展示出来。
+ */
+const isToolRejectedError = (error: unknown): boolean =>
+  error instanceof ApiError && error.status === 400
 /** 服务端判定 file_id 失效后，重新补传并重发的最多次数（不含首次请求） */
 const FILE_RETRY_LIMIT = 2
 /** 退避基数，第 n 次重试等待 2^n 倍；连续失败达到上限就放弃，把原始报错展示出来 */
@@ -1273,16 +1280,29 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 
   try {
     let emergencyTried = false
-    // 桌面端本地聚合搜索：本轮开启搜索且存在桌面桥时，用本地插件搜索结果替代官方 web_search
+    // 中转站拒绝 DeepSeek 官方搜索工具后，改走本地聚合搜索；没有桥时退回不带工具回答
+    let searchToolsRejected = false
+    let localFallbackTried = false
+    let searchToolsOn = false
+    // 桌面端/安卓本地聚合搜索：本轮开启搜索且存在桥时，用本地插件搜索结果替代官方 web_search。
+    // 用户选「官方」但当前不是 DeepSeek 模型时（例如中转站的其它模型），官方工具不可能被识别，
+    // 自动退回本地聚合，至少在手机上也真的能搜到东西。
     const desktop = getDesktopBridge()
-    const useLocalSearch =
-      !!desktop && initial.search === true && useSettings.getState().searchMode === 'local'
+    const searchMode = useSettings.getState().searchMode
+    const requestedModel = initial.model ?? selectedModel()
+    let useLocalSearch =
+      !!desktop &&
+      initial.search === true &&
+      (searchMode === 'local' || !isDeepseekModel(requestedModel))
     let localSearchPrompt = ''
     let localSearchDone = false
     for (let attempt = 0; ; attempt += 1) {
       /** 附件补齐前出错属于上传失败，请求还没有发出 */
       let preparing = true
       let receivedContent = false
+      let deepseek = false
+      let deepseekFamily = false
+      let webSearch = false
       try {
         const prepared = await prepareFiles(sessionId, request, controller.signal)
         preparing = false
@@ -1303,9 +1323,15 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
               // 把合成的搜索步骤块放到回复开头，复用现有的搜索时间线与来源渲染
               reply = { ...reply, blocks: [...reply.blocks, ...outcome.blocks] }
               updateReply(sessionId, reply)
+            } else if (outcome.error) {
+              showToast({ key: 'localSearchFailed', params: { message: outcome.error.slice(0, 80) } })
             }
-          } catch {
-            // 本地搜索失败不阻断对话，退回模型自身能力
+          } catch (error) {
+            // 本地搜索失败不阻断对话，但要让用户知道搜索没跑起来（而不是悄悄回答）
+            showToast({
+              key: 'localSearchFailed',
+              params: { message: error instanceof Error ? error.message.slice(0, 80) : String(error) },
+            })
           }
         }
         // 附件就绪后获取本轮信息；续写沿用原回答快照，重新生成的快照独立保存。
@@ -1321,7 +1347,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           prepared.prefix,
           initial.thinking ?? false,
           latestReminder,
-          !isDeepseekModel(initial.model ?? selectedModel())
+          !isOfficialDeepseekModel(initial.model ?? selectedModel())
         )
         const memoryText = formatMemories()
         const summaryText = compacted.summary
@@ -1331,8 +1357,13 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           .filter(Boolean)
           .join('\n\n')
         const model = initial.model ?? selectedModel()
-        // DeepSeek 自家模型才支持扩展字段；中转站里的其它模型按标准 Anthropic 协议发
-        const deepseek = isDeepseekModel(model)
+        // DeepSeek 扩展协议（thinking / safety_check / title / latest_reminder）只在官方地址上发；
+        // 中转站里的 DeepSeek 模型（如 deepseek-v4.1-flash-1214）仍可带上官方 web_search 工具，
+        // 由中转站转发给上游执行——否则「官方联网搜索」在手机中转模型上永远不会触发。
+        deepseek = isOfficialDeepseekModel(model)
+        deepseekFamily = isDeepseekModel(model)
+        webSearch = initial.search === true && !useLocalSearch
+        searchToolsOn = deepseek ? webSearch : deepseekFamily && webSearch && !searchToolsRejected
         const events = streamMessage(
           useSettings.getState().apiKey ?? '',
           {
@@ -1343,9 +1374,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
             ...(deepseek ? {} : { max_tokens: 8192 }),
             ...(deepseek ? { thinking: { type: initial.thinking ? 'enabled' : 'disabled' } } : {}),
             ...(deepseek ? { safety_check: SAFETY_CHECK } : {}),
-            ...(deepseek
-              ? { tools: serverTools(initial.search === true && !useLocalSearch) }
-              : {}),
+            ...(deepseek || searchToolsOn ? { tools: serverTools(searchToolsOn) } : {}),
             ...(deepseek && titleRequests.has(controller) ? { title: { enabled: true } } : {}),
           },
           controller.signal
@@ -1422,6 +1451,31 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
             }
           }
         }
+        // 中转站不认识 searchToolsOn 下发的 tools（报错文案各异，如 tools not supported / unknown tool），
+        // 先不带工具重试一次，避免整轮直接失败；教训是搜索工具只在中转显式支持时才生效。
+        if (
+          searchToolsOn &&
+          !searchToolsRejected &&
+          !receivedContent &&
+          isToolRejectedError(error)
+        ) {
+          searchToolsRejected = true
+          // 有桥就改用本地聚合搜索（更容易拿到真实结果），没有再退回不带工具回答
+          if (desktop && !localSearchDone && !localFallbackTried) {
+            localFallbackTried = true
+            useLocalSearch = true
+            localSearchDone = false
+            showToast({ key: 'searchToolsRejectedFallback' })
+            continue
+          }
+          await waitForRetry(attempt, controller.signal)
+          if (controller.signal.aborted) {
+            reply = settleReply(reply, 'stopped', Date.now())
+            break
+          }
+          showToast({ key: 'searchToolsRejected' })
+          continue
+        }
         if (error instanceof ApiError && error.kind === 'interrupted' && reply.stopReason) {
           // 已收到 message_delta 的结束原因，只是缺了结尾的 message_stop
           reply = settleReply(reply, 'done', Date.now())
@@ -1454,3 +1508,4 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
     persist(sessionId)
   }
 }
+

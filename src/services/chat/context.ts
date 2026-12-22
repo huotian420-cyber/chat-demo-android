@@ -192,8 +192,8 @@ const runCompletion = async (
 ): Promise<string> => {
   // 延迟导入：token 估算与压缩计划是纯函数，不该因为加载网络客户端而依赖浏览器全局
   const { streamMessage } = await import('../api/client.js')
-  const { isDeepseekModel } = await import('../model.js')
-  const deepseek = isDeepseekModel(model)
+  const { isOfficialDeepseekModel } = await import('../model.js')
+  const deepseek = isOfficialDeepseekModel(model)
   const events = streamMessage(
     apiKey,
     {

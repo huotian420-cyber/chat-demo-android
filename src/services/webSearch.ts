@@ -114,6 +114,48 @@ const writeConfig = (config: StoredConfig) => {
 
 const cache = createSearchCache({ ttlMs: 900_000, maxEntries: 60 })
 
+/** 某些旧版 WebView 没有 AbortSignal.any，做一个最小兼容实现 */
+const ensureAbortSignalAny = () => {
+  const Ctor = globalThis.AbortSignal as (typeof AbortSignal & { any?: (signals: AbortSignal[]) => AbortSignal }) | undefined
+  if (!Ctor) {
+    return
+  }
+  if (typeof Ctor.any !== 'function') {
+    Ctor.any = (signals: AbortSignal[]): AbortSignal => {
+      const controller = new AbortController()
+      const abort = (signal: AbortSignal) => {
+        if (!controller.signal.aborted) {
+          controller.abort((signal as { reason?: unknown }).reason)
+        }
+      }
+      for (const signal of signals) {
+        if (signal.aborted) {
+          abort(signal)
+          return controller.signal
+        }
+        signal.addEventListener('abort', () => abort(signal), { once: true })
+      }
+      return controller.signal
+    }
+  }
+  // 旧 WebView 也可能没有 AbortSignal.timeout（mcp-client 内部会用）
+  if (typeof Ctor.timeout !== 'function') {
+    ;(Ctor as typeof AbortSignal & { timeout?: (ms: number) => AbortSignal }).timeout = (
+      ms: number
+    ): AbortSignal => {
+      const controller = new AbortController()
+      const timer = setTimeout(
+        () => controller.abort(new DOMException('timeout', 'TimeoutError')),
+        ms
+      )
+      controller.signal.addEventListener('abort', () => clearTimeout(timer), { once: true })
+      return controller.signal
+    }
+  }
+}
+
+ensureAbortSignalAny()
+
 const resolveBackendOptions = (config: StoredConfig) => {
   const backends: Record<string, Record<string, unknown>> = {}
   for (const id of Object.keys(BACKENDS)) {
@@ -259,3 +301,4 @@ export const createWebSearchBridge = (): DesktopBridge => {
     },
   }
 }
+

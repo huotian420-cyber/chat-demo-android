@@ -5,8 +5,8 @@
 
 - 上游版本：`chat-demo` v0.1.4（commit `cdf9617`）
 - 本仓产物：`dist/`（静态站点，可直接打开 `dist/index.html`）+ `deepseek-chat-demo.apk`
-- APK：`versionCode 14` / `versionName 2.0.2`，包名 `io.github.huotian.dschat`
-- Windows 版：`desktop/`（Electron 壳 + 本地聚合搜索 + 对话记录搜索 + 上下文压缩/长期记忆 + 多模型），发布在 [Releases](https://github.com/huotian420-cyber/chat-demo-android/releases)（`win-v1.5`，解压运行 `DeepSeekChat.exe`）
+- APK：`versionCode 15` / `versionName 2.1`，包名 `io.github.huotian.dschat`
+- Windows 版：`desktop/`（Electron 壳 + 本地聚合搜索 + 对话记录搜索 + 上下文压缩/长期记忆 + 多模型），发布在 [Releases](https://github.com/huotian420-cyber/chat-demo-android/releases)（`win-v1.6`，解压运行 `DeepSeekChat.exe`）
 - 首次使用：打开后在「设置」里填 DeepSeek API Key。数据（会话、附件、设置）只存在本机。
 
 ## 升级不会丢聊天记录
@@ -94,7 +94,7 @@ token 估算偏保守（CJK 按 1 字 1 token、英文 4 字符 1 token），宁
 - **内核一样**：Exa / Parallel / DuckDuckGo / SearXNG 免 Key 可用，Brave / Tavily / Serper / Mojeek / Perplexity / DeepSeek 搜索 API 填 Key 即用
 - **传输层不同**：WebView 里走 `fetch`，被 CORS 拦下时自动改走 CapacitorHttp 原生请求（原生请求不受 CORS 限制）
 - **设置**：「API 与搜索」里可开关后端、填 Key / Base URL；搜索方式可切「本地聚合 / 官方联网搜索」
-- 首次安装默认用本地聚合搜索，不消耗官方搜索配额
+- **安卓默认走「官方联网搜索」**（v2.1 起）：声明 `deepseek_web_search` 交给 DeepSeek 原生搜索执行；安卓的中转 DeepSeek 模型也会带这个工具，中转不支持时会自动改用本地聚合搜索，不再静默变哑。桌面端默认仍是本地聚合
 
 ### 7. 多模型切换（v1.9，两端都有）
 
@@ -165,7 +165,7 @@ Electron 壳，复用同一套前端源码，多了两块：
   背景用 `src/assets/background.jpg`；桌面端与安卓统一深蓝配色（原先的蓝紫已全部换掉），网页版保持原样式。
 
 构建：`pwsh desktop/build-desktop.ps1 -Zip`（需要 `toolchain/electron33` 与 `@electron/asar`）。
-发布：GitHub Releases `win-v1.5` → `DeepSeekChat-win-x64.zip`（112MB），解压运行 `DeepSeekChat.exe`。
+发布：GitHub Releases `win-v1.6` → `DeepSeekChat-win-x64.zip`（112MB），解压运行 `DeepSeekChat.exe`。
 源码目录：`desktop/app/`（main/preload/search-service/websearch/renderer），`desktop/release/` 不进 git。
 
 ## 目录
@@ -183,6 +183,7 @@ deepseek-chat-demo.apk  已签名安装包
 ## 许可
 
 上游 MIT，见 `LICENSE`。APK 内也保留了该文件。
+
 
 
 

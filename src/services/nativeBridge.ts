@@ -46,13 +46,18 @@ export const installNativeBridge = () => {
   // 挂上与桌面端同形的桥，store / 设置页不用区分平台。
   ;(globalThis as { desktopBridge?: unknown }).desktopBridge = createWebSearchBridge()
 
-  // 首次安装默认走本地聚合搜索（用户手动选过就尊重已有选择）。
-  // 设置 store 在模块加载时就初始化了，那时桥还没挂，所以这里补一次状态同步。
+  // 安卓默认走官方联网搜索：与桌面端（本地聚合）区分开。
+  // 老版本在首次安装时把 search-mode 强制写成 local（用户没选过也会被写），
+  // 这里做一次迁移把那个默认值改回 builtin；迁移后再手动切到本地聚合会保留。
   try {
-    const saved = localStorage.getItem('chat-demo:search-mode')
-    if (saved === null) {
-      localStorage.setItem('chat-demo:search-mode', 'local')
-      useSettings.setState({ searchMode: 'local' })
+    const migrated = localStorage.getItem('chat-demo:search-mode-v2')
+    if (!migrated) {
+      const saved = localStorage.getItem('chat-demo:search-mode')
+      if (saved === null || saved === 'local') {
+        localStorage.setItem('chat-demo:search-mode', 'builtin')
+        useSettings.setState({ searchMode: 'builtin' })
+      }
+      localStorage.setItem('chat-demo:search-mode-v2', '1')
     }
   } catch {
     // 存储不可用时保持默认

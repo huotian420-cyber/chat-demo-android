@@ -203,9 +203,12 @@ export const zh = {
   settingsApiBaseUrlPlaceholder: 'https://api.deepseek.com',
   settingsApiBaseUrlDescription:
     '留空使用官方地址。填中转站或 Anthropic 兼容服务地址；支持 https://host、https://host/anthropic、https://host/v1 等写法。',
+  localSearchFailed: '本地搜索没跑起来：{message}（可到设置里换搜索后端或切回官方联网搜索）',
+  searchToolsRejected: '当前接口不支持官方联网搜索工具，已自动改为不带搜索回答；可在设置里换「本地聚合」搜索',
+  searchToolsRejectedFallback: '当前接口不支持官方联网搜索工具，已自动改用本地聚合搜索',
   settingsSearchMode: '联网搜索方式',
   settingsSearchModeDescription:
-    '「本地聚合」用内置的多后端搜索插件（Exa/Parallel/DuckDuckGo/SearXNG 免 Key，也可配 Tavily/Serper/Brave 等），不消耗官方搜索配额；「官方」使用 DeepSeek 原生联网搜索。',
+    '「本地聚合」用内置的多后端搜索插件（Exa/Parallel/DuckDuckGo/SearXNG 免 Key，也可配 Tavily/Serper/Brave 等），不消耗官方搜索配额；「官方」把 DeepSeek 原生联网搜索工具交给模型执行，需要当前模型和接口支持（中转站不支持时会自动改用本地聚合）。安卓默认走官方联网搜索。',
   settingsSearchModeLocal: '本地聚合（插件）',
   settingsSearchModeBuiltin: '官方联网搜索',
   settingsSearchBackends: '搜索后端',
@@ -240,5 +243,9 @@ export const zh = {
   settingsModelHidden: '已隐藏 {count} 个模型',
   settingsModelRestore: '恢复隐藏的模型',
 } as const
+
+
+
+
 
 
