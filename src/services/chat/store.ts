@@ -27,7 +27,7 @@ import {
   getDraft,
   prepareDraftMessage,
 } from './drafts.js'
-import { createLatestReminder } from './latestReminder.js'
+import { createLatestReminder, locationName } from './latestReminder.js'
 import {
   activeHistoryAfter,
   extractMemories,
@@ -40,6 +40,7 @@ import {
 import { addMemories, formatMemories } from '../memory.js'
 import { getDesktopBridge } from '../desktop.js'
 import { runLocalSearch } from '../localSearch.js'
+import { buildSearchQuery, needsWebSearch, SEARCH_GUIDANCE } from '../searchIntent.js'
 import { DEFAULT_MODEL, isDeepseekModel, isOfficialDeepseekModel } from '../model.js'
 import {
   applyEvent,
@@ -1284,16 +1285,24 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
     let searchToolsRejected = false
     let localFallbackTried = false
     let searchToolsOn = false
-    // 桌面端/安卓本地聚合搜索：本轮开启搜索且存在桥时，用本地插件搜索结果替代官方 web_search。
+    // 是否真的需要联网搜索：不再「只要开关开着每条都搜」。
+    // 角色扮演/续写/闲聊不搜；只有明确要求搜索或问题依赖时效信息才搜（见 searchIntent.ts）。
+    const wantsSearch = initial.search === true && needsWebSearch(request.question.content)
+    // 本地聚合搜索不一定用原话当搜索词：提炼成短查询（天气带城市和日期）
+    const localSearchQuery = wantsSearch
+      ? buildSearchQuery(
+          request.question.content,
+          locationName(useSettings.getState().location, useSettings.getState().locale)
+        )
+      : ''
+    // 桌面端/安卓本地聚合搜索：本轮要搜且存在桥时，用本地插件搜索结果替代官方 web_search。
     // 用户选「官方」但当前不是 DeepSeek 模型时（例如中转站的其它模型），官方工具不可能被识别，
     // 自动退回本地聚合，至少在手机上也真的能搜到东西。
     const desktop = getDesktopBridge()
     const searchMode = useSettings.getState().searchMode
     const requestedModel = initial.model ?? selectedModel()
     let useLocalSearch =
-      !!desktop &&
-      initial.search === true &&
-      (searchMode === 'local' || !isDeepseekModel(requestedModel))
+      !!desktop && wantsSearch && (searchMode === 'local' || !isDeepseekModel(requestedModel))
     let localSearchPrompt = ''
     let localSearchDone = false
     for (let attempt = 0; ; attempt += 1) {
@@ -1317,7 +1326,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         if (useLocalSearch && !localSearchDone) {
           localSearchDone = true
           try {
-            const outcome = await runLocalSearch(prepared.question.content)
+            const outcome = await runLocalSearch(localSearchQuery)
             if (outcome.blocks.length > 0) {
               localSearchPrompt = outcome.prompt
               // 把合成的搜索步骤块放到回复开头，复用现有的搜索时间线与来源渲染
@@ -1353,7 +1362,9 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         const summaryText = compacted.summary
           ? `【更早对话的摘要】\n${compacted.summary}`
           : ''
-        const system = [SYSTEM_PROMPT, summaryText, memoryText, localSearchPrompt]
+        // 官方联网搜索时给模型的规则：别每条都搜、别在角色扮演里搜、搜一次就够
+        const searchGuide = wantsSearch && !useLocalSearch ? SEARCH_GUIDANCE : ''
+        const system = [SYSTEM_PROMPT, summaryText, memoryText, localSearchPrompt, searchGuide]
           .filter(Boolean)
           .join('\n\n')
         const model = initial.model ?? selectedModel()
@@ -1362,7 +1373,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         // 由中转站转发给上游执行——否则「官方联网搜索」在手机中转模型上永远不会触发。
         deepseek = isOfficialDeepseekModel(model)
         deepseekFamily = isDeepseekModel(model)
-        webSearch = initial.search === true && !useLocalSearch
+        webSearch = wantsSearch && !useLocalSearch
         searchToolsOn = deepseek ? webSearch : deepseekFamily && webSearch && !searchToolsRejected
         const events = streamMessage(
           useSettings.getState().apiKey ?? '',

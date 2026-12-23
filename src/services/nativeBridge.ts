@@ -19,8 +19,17 @@ type ExportFilePluginType = {
   endExport: (options: { id: string }) => Promise<void>
 }
 
+type MemoryFilePluginType = {
+  read: () => Promise<{ text?: string | null; name?: string | null }>
+  pick: () => Promise<{ text?: string | null; name?: string | null }>
+  write: (options: { text: string }) => Promise<void>
+  clear: () => Promise<void>
+}
+
 /** 自己写的原生插件：android/app/src/main/java/io/github/huotian/dschat/ExportFilePlugin.java */
 const ExportFile = registerPlugin<ExportFilePluginType>('ExportFile')
+/** android/app/src/main/java/io/github/huotian/dschat/MemoryFilePlugin.java */
+const MemoryFile = registerPlugin<MemoryFilePluginType>('MemoryFile')
 
 export const installNativeBridge = () => {
   if (!Capacitor.isNativePlatform()) {
@@ -39,6 +48,12 @@ export const installNativeBridge = () => {
         ExportFile.beginExport(options),
       appendChunk: (options: { id: string; data: string }) => ExportFile.appendChunk(options),
       endExport: (options: { id: string }) => ExportFile.endExport(options),
+    },
+    MemoryFile: {
+      read: () => MemoryFile.read(),
+      pick: () => MemoryFile.pick(),
+      write: (options: { text: string }) => MemoryFile.write(options),
+      clear: () => MemoryFile.clear(),
     },
   }
 

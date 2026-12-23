@@ -5,6 +5,7 @@ import { installNativeBridge } from './services/nativeBridge.js'
 import { migrateSettingsToDesktop } from './services/settings.js'
 import { getDesktopBridge } from './services/desktop.js'
 import { ensureKatex } from './services/markdown/katex.js'
+import { initMemoryFromFile } from './services/memory.js'
 import './app/theme.css'
 import './app/global.css'
 import './app/desktop.css'
@@ -21,5 +22,8 @@ if (desktop) {
 
 ensureKatex()
 setupTheme()
+
+// 安卓：启动时从用户选的 memories.md 同步记忆（桌面端在 memory.ts 加载时已同步读过）
+void initMemoryFromFile()
 
 createRoot(document.getElementById('root') as HTMLElement).render(<App />)

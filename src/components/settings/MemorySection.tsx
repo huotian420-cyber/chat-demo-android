@@ -2,34 +2,66 @@ import { useState } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import {
   clearMemories,
+  memoryFileKind,
+  pickMemoryFile,
   removeMemory,
+  replaceMemoriesFromMarkdown,
+  unbindMemoryFile,
   useMemories,
 } from '../../services/memory.js'
 import { Button } from '../base/Button.js'
 import { IconTrashOutline16 } from '../base/icons.js'
 import styles from './MemorySection.module.css'
 
-/** 长期记忆管理：列表 + 单条删除 + 清空（从对话摘要里自动提取的条目） */
+/**
+ * 长期记忆管理：列表 + 单条删除 + 清空（从对话摘要里自动提取的条目）。
+ * 桌面端：记忆的实际存储是 userData/memories.md，改文件即改记忆；
+ * 安卓：可挑一个 .md 文件（SAF），之后自动读、自动写回。
+ */
 export const MemorySection = () => {
   const t = useTranslate()
   const entries = useMemories((state) => state.entries)
   const [confirmClear, setConfirmClear] = useState(false)
+  const [fileBusy, setFileBusy] = useState(false)
+  const [fileError, setFileError] = useState(false)
+  const kind = memoryFileKind()
+
+  const pickFile = async () => {
+    if (fileBusy) {
+      return
+    }
+    setFileBusy(true)
+    setFileError(false)
+    try {
+      const text = await pickMemoryFile()
+      if (typeof text === 'string') {
+        const count = replaceMemoriesFromMarkdown(text)
+        setFileBusy(false)
+        if (count === 0) {
+          setFileError(true)
+        }
+      } else {
+        setFileBusy(false)
+      }
+    } catch {
+      setFileError(true)
+      setFileBusy(false)
+    }
+  }
 
   return (
     <div className={styles.section}>
       <div className={styles.head}>
         <div className={styles.headText}>
           <div className={styles.title}>{t('memoryTitle')}</div>
-          <div className={styles.description}>{t('memoryDescription')}</div>
+          <div className={styles.description}>
+            {kind === 'desktop' ? t('memoryDescriptionDesktop') : t('memoryDescription')}
+          </div>
         </div>
         {entries.length > 0 ? (
           confirmClear ? (
             <div className={styles.confirm}>
-              <Button
-                variant="outlined"
-                size="s"
-                onClick={() => setConfirmClear(false)}
-              >
+              <Button variant="outlined" size="s" onClick={() => setConfirmClear(false)}>
                 {t('cancel')}
               </Button>
               <Button
@@ -44,16 +76,31 @@ export const MemorySection = () => {
               </Button>
             </div>
           ) : (
-            <Button
-              variant="outlined"
-              size="s"
-              onClick={() => setConfirmClear(true)}
-            >
+            <Button variant="outlined" size="s" onClick={() => setConfirmClear(true)}>
               {t('memoryClearAll')}
             </Button>
           )
         ) : null}
       </div>
+      {kind === 'android' ? (
+        <div className={styles.fileRow}>
+          <Button variant="outlined" size="s" disabled={fileBusy} onClick={() => void pickFile()}>
+            {fileBusy ? t('memoryFilePicking') : t('memoryFilePick')}
+          </Button>
+          <span className={styles.fileHint}>
+            {fileError ? t('memoryFileInvalid') : t('memoryFileHint')}
+          </span>
+        </div>
+      ) : null}
+      {kind === 'android' && entries.length > 0 ? (
+        <button
+          type="button"
+          className={styles.fileUnbind}
+          onClick={() => void unbindMemoryFile()}
+        >
+          {t('memoryFileUnbind')}
+        </button>
+      ) : null}
       {entries.length === 0 ? (
         <div className={styles.empty}>{t('memoryEmpty')}</div>
       ) : (

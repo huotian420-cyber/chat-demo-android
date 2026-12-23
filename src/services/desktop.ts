@@ -44,6 +44,10 @@ export type DesktopBridge = {
   /** 桌面主进程持久化的设置（启动时同步读取；API Key 用系统安全存储加密） */
   getSettings?: () => Record<string, string | null>
   setSetting?: (key: string, value: string | null) => void
+  /** 长期记忆的 Markdown 源文件（userData/memories.md）：同步读、异步写、外部改动推送 */
+  getMemoryMarkdown?: () => string
+  setMemoryMarkdown?: (text: string) => void
+  onMemoryChanged?: (listener: (text: string) => void) => void
 }
 
 export const getDesktopBridge = (): DesktopBridge | null => {

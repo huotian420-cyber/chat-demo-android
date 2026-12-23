@@ -186,6 +186,12 @@ export const zh = {
   contextCompacting: '压缩中...',
   contextClearCompaction: '展开完整历史',
   contextSummaryLabel: '早期对话摘要',
+  memoryDescriptionDesktop: '从对话摘要里提取的长期信息，会随每次请求发送给模型。存在本机 userData/memories.md，可直接用编辑器修改。',
+  memoryFilePick: '选择记忆文件（.md）',
+  memoryFilePicking: '正在读取...',
+  memoryFileHint: '选一个本机的 .md 文件，之后自动从它读取并写回；用编辑器改文件即可增删记忆。',
+  memoryFileInvalid: '这个文件里没有可用的记忆条目（每行以 - 开头）',
+  memoryFileUnbind: '取消关联这个文件',
   memoryTitle: '长期记忆',
   memoryDescription: '从对话摘要中提取的长期信息，会随每次请求发送给模型。',
   memoryEmpty: '暂无记忆条目',
@@ -243,6 +249,7 @@ export const zh = {
   settingsModelHidden: '已隐藏 {count} 个模型',
   settingsModelRestore: '恢复隐藏的模型',
 } as const
+
 
 
 

@@ -141,6 +141,54 @@ app.whenReady().then(() => {
     settingsStore.set(key, value)
   })
 
+  // 长期记忆的 Markdown 源文件：userData/memories.md。启动同步读，写走原子替换；
+  // 外部编辑器改了这个文件时用 fs.watch 推给页面（删一行就删一条记忆）。
+  const memoryPath = path.join(app.getPath('userData'), 'memories.md')
+  const readMemory = () => {
+    try {
+      return fs.readFileSync(memoryPath, 'utf8')
+    } catch {
+      return ''
+    }
+  }
+  const writeMemory = (text) => {
+    try {
+      fs.mkdirSync(path.dirname(memoryPath), { recursive: true })
+      const tmp = `${memoryPath}.${process.pid}.tmp`
+      fs.writeFileSync(tmp, String(text ?? ''), 'utf8')
+      fs.renameSync(tmp, memoryPath)
+    } catch {
+      // 写失败不阻断对话
+    }
+  }
+  ipcMain.on('memory:get', (event) => {
+    event.returnValue = readMemory()
+  })
+  ipcMain.on('memory:set', (_event, text) => {
+    writeMemory(text)
+  })
+  let memoryWatchTimer = null
+  try {
+    fs.mkdirSync(path.dirname(memoryPath), { recursive: true })
+    if (!fs.existsSync(memoryPath)) {
+      writeMemory('# DeepSeek Chat 长期记忆\n\n')
+    }
+    fs.watch(path.dirname(memoryPath), (_event, filename) => {
+      if (filename !== 'memories.md') {
+        return
+      }
+      clearTimeout(memoryWatchTimer)
+      memoryWatchTimer = setTimeout(() => {
+        const text = readMemory()
+        for (const win of BrowserWindow.getAllWindows()) {
+          win.webContents.send('memory:changed', text)
+        }
+      }, 200)
+    })
+  } catch {
+    // watch 不可用时只靠页面自己读写
+  }
+
   ipcMain.handle('search:run', async (event, request) => {
     const payload = request && typeof request === 'object' ? request : {}
     return searchService.search(payload)
@@ -518,6 +566,38 @@ app.whenReady().then(() => {
             return { options, hiddenBefore, optionsAfter, mainHidden: window.desktopBridge.getSettings()['chat-demo:hidden-models'] || null }
           })()`)
           console.log('SMOKE_HIDE_PERSIST ' + JSON.stringify(restored))
+          // 长期记忆 Markdown 源文件：写入 memories.md → 主进程 fs.watch 推送到页面 → 设置里列表出现
+          writeMemory('# DeepSeek Chat 长期记忆\n\n- 测试记忆：用户喜欢深蓝色\n')
+          await new Promise((resolve) => setTimeout(resolve, 800))
+          const memoryCheck = await mainWindow.webContents.executeJavaScript(`(async () => {
+            const buttons = Array.from(document.querySelectorAll('button[role="tab"]'))
+            const tab = buttons.find((b) => (b.innerText || '').includes('上下文'))
+            if (tab) tab.click()
+            await new Promise((resolve) => setTimeout(resolve, 500))
+            const panel = document.querySelector('[role="tabpanel"]')
+            const entries = Array.from(panel ? panel.querySelectorAll('[class*="item"]') : []).map((el) => el.innerText)
+            return {
+              hasMemoryTitle: panel ? panel.innerText.includes('长期记忆') : false,
+              hasMemoryMarkdown: typeof window.desktopBridge.getMemoryMarkdown === 'function',
+              fileText: window.desktopBridge.getMemoryMarkdown().slice(0, 80),
+              entries,
+            }
+          })()`)
+          console.log('SMOKE_MEMORY_MD ' + JSON.stringify(memoryCheck))
+          // 在界面里删掉这条记忆 → 应写回 memories.md
+          const memoryRemoved = await mainWindow.webContents.executeJavaScript(`(async () => {
+            const panel = document.querySelector('[role="tabpanel"]')
+            const remove = panel ? panel.querySelector('button[aria-label="删除这条记忆"]') : null
+            if (!remove) return { error: 'remove button not found' }
+            remove.click()
+            await new Promise((resolve) => setTimeout(resolve, 300))
+            return { clicked: true }
+          })()`)
+          await new Promise((resolve) => setTimeout(resolve, 500))
+          console.log(
+            'SMOKE_MEMORY_REMOVE ' +
+              JSON.stringify({ ...memoryRemoved, fileText: readMemory().slice(0, 120) })
+          )
         }
       } catch (error) {
         console.log('SMOKE_ERROR ' + String(error))

@@ -195,6 +195,12 @@ export const en = {
   contextCompacting: 'Compacting...',
   contextClearCompaction: 'Show full history',
   contextSummaryLabel: 'Earlier conversation summary',
+  memoryDescriptionDesktop: 'Long-term facts extracted from chat summaries, sent with every request. Stored in userData/memories.md; edit the file directly to change them.',
+  memoryFilePick: 'Choose memory file (.md)',
+  memoryFilePicking: 'Reading...',
+  memoryFileHint: 'Pick a .md file; the app reads from it and writes back automatically. Edit the file to add or remove memories.',
+  memoryFileInvalid: 'No memory entries found in that file (each line should start with -)',
+  memoryFileUnbind: 'Unlink this file',
   memoryTitle: 'Long-term memory',
   memoryDescription: 'Stable facts extracted from conversation summaries; sent with every request.',
   memoryEmpty: 'No memories yet',
@@ -254,6 +260,7 @@ export const en = {
   settingsModelHidden: '{count} models hidden',
   settingsModelRestore: 'Restore hidden models',
 } satisfies Record<keyof typeof zh, string>
+
 
 
 

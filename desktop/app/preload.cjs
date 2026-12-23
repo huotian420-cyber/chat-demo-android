@@ -18,6 +18,20 @@ contextBridge.exposeInMainWorld('desktopBridge', {
   setSetting: (key, value) => {
     ipcRenderer.send('settings:set', key, value)
   },
+  // 长期记忆：userData/memories.md，启动同步读；内容变化时由主进程推送
+  getMemoryMarkdown: () => {
+    try {
+      return ipcRenderer.sendSync('memory:get') || ''
+    } catch {
+      return ''
+    }
+  },
+  setMemoryMarkdown: (text) => {
+    ipcRenderer.send('memory:set', text)
+  },
+  onMemoryChanged: (listener) => {
+    ipcRenderer.on('memory:changed', (_event, text) => listener(typeof text === 'string' ? text : ''))
+  },
   // 让主进程打开系统文件选择器/另存为（占位，供以后扩展）
   platformInfo: () => ({ platform: process.platform, appVersion: process.env.npm_package_version || '' }),
 })
