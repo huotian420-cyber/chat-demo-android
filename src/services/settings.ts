@@ -19,6 +19,10 @@ type Settings = {
   ttsVoice: TtsVoice
   thinking: boolean
   search: boolean
+  /** 识图：附件里有图片时把图片直接发给视觉模型（不走 Files API，中转也能用） */
+  vision: boolean
+  /** 识图用的模型；官方文档：deepseek-flash 支持图片输入 */
+  visionModel: string
   siderCollapsed: boolean
   /** 上下文窗口（token）：官方 Messages API 为 1,000,000，中转站可能更小 */
   contextWindow: number
@@ -43,6 +47,8 @@ const KEYS = {
   ttsVoice: 'chat-demo:tts-voice',
   thinking: 'chat-demo:thinking',
   search: 'chat-demo:search',
+  vision: 'chat-demo:vision',
+  visionModel: 'chat-demo:vision-model',
   siderCollapsed: 'chat-demo:sider-collapsed',
   contextWindow: 'chat-demo:context-window',
   autoCompaction: 'chat-demo:auto-compaction',
@@ -222,6 +228,9 @@ export const useSettings = create<Settings>(() => ({
   ttsVoice: initialTtsVoice(),
   thinking: read(KEYS.thinking) === 'true',
   search: read(KEYS.search) === 'true',
+  /** 识图：默认关闭，按官方 App 的做法作为可选模式（输入框「识图」开关） */
+  vision: read(KEYS.vision) === 'true',
+  visionModel: read(KEYS.visionModel)?.trim() || 'deepseek-flash',
   siderCollapsed: read(KEYS.siderCollapsed) === 'true',
   contextWindow: initialContextWindow(),
   autoCompaction: read(KEYS.autoCompaction) !== 'false',
@@ -293,6 +302,17 @@ export const setApiBaseUrl = (apiBaseUrl: string) => {
 export const setSearchMode = (searchMode: 'local' | 'builtin') => {
   write(KEYS.searchMode, searchMode)
   useSettings.setState({ searchMode })
+}
+
+export const setVision = (vision: boolean) => {
+  write(KEYS.vision, String(vision))
+  useSettings.setState({ vision })
+}
+
+export const setVisionModel = (visionModel: string) => {
+  const value = visionModel.trim() || 'deepseek-flash'
+  write(KEYS.visionModel, value)
+  useSettings.setState({ visionModel: value })
 }
 
 /** 当前聊天模型；传空串回到默认模型 */

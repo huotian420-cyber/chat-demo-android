@@ -521,6 +521,21 @@ export const IconPlayMediaOutline16 = () => (
   </svg>
 )
 
+/** 识图：相框 + 山 + 太阳 */
+export const IconPhotoOutline14 = () => (
+  <svg width={14} height={14} viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <rect x="1.5" y="2.5" width="11" height="9" rx="1.6" stroke="currentColor" strokeWidth="1.2" />
+    <circle cx="4.6" cy="5.6" r="1" fill="currentColor" />
+    <path
+      d="M2 10.4L5.1 7.7L7.1 9.4L8.9 7.8L12 10.6"
+      stroke="currentColor"
+      strokeWidth="1.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+)
+
 export const IconPhotoErrorFill20 = () => (
   <svg width={20} height={20} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path

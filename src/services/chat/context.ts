@@ -231,7 +231,8 @@ const truncate = (text: string, maxChars: number) =>
 const formatRound = ([user, reply]: [UserMessage, AssistantMessage]): string => {
   const files =
     user.files.length > 0 ? `\n（附件：${user.files.map((file) => file.name).join('、')}）` : ''
-  return `用户：${user.content || '（无文字）'}${files}\n助手：${getReplyText(reply) || '（无文本回答）'}`
+  const vision = user.visionText ? `\n（图片内容：${user.visionText}）` : ''
+  return `用户：${user.content || '（无文字）'}${files}${vision}\n助手：${getReplyText(reply) || '（无文本回答）'}`
 }
 
 const chunkRounds = (

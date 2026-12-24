@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import { getDesktopBridge, type DesktopSearchConfig } from '../../services/desktop.js'
-import { setApiBaseUrl, setSearchMode, useSettings } from '../../services/settings.js'
+import { setApiBaseUrl, setSearchMode, setVisionModel, useSettings } from '../../services/settings.js'
 import { Button } from '../base/Button.js'
 import { ModelSettings } from './ModelSettings.js'
 import styles from './Settings.module.css'
@@ -15,8 +15,11 @@ export const SearchSettings = () => {
   const t = useTranslate()
   const apiBaseUrl = useSettings((state) => state.apiBaseUrl)
   const searchMode = useSettings((state) => state.searchMode)
+  const visionModel = useSettings((state) => state.visionModel)
   const bridge = getDesktopBridge()
   const [baseUrlDraft, setBaseUrlDraft] = useState(apiBaseUrl)
+  const [visionDraft, setVisionDraft] = useState(visionModel)
+  const [visionSaved, setVisionSaved] = useState(false)
   const [config, setConfig] = useState<DesktopSearchConfig | null>(null)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -141,6 +144,44 @@ export const SearchSettings = () => {
           </div>
         </div>
       ) : null}
+
+      <div className={styles.cell}>
+        <div className={styles.apiKey}>
+          <div className={styles.label}>{t('visionModel')}</div>
+          <div className={styles.description}>{t('visionModelDescription')}</div>
+        </div>
+        <div className={styles.modelManualRow}>
+          <input
+            type="text"
+            spellCheck={false}
+            autoComplete="off"
+            className={styles.modelManualInput}
+            placeholder={t('visionModelPlaceholder')}
+            value={visionDraft}
+            onChange={(event) => setVisionDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                event.preventDefault()
+                setVisionModel(visionDraft)
+                setVisionSaved(true)
+                setTimeout(() => setVisionSaved(false), 1500)
+              }
+            }}
+          />
+          <Button
+            variant="outlined"
+            size="m"
+            disabled={!visionDraft.trim()}
+            onClick={() => {
+              setVisionModel(visionDraft)
+              setVisionSaved(true)
+              setTimeout(() => setVisionSaved(false), 1500)
+            }}
+          >
+            {visionSaved ? t('visionModelSaved') : t('visionModelSave')}
+          </Button>
+        </div>
+      </div>
 
       {bridge && config ? (
         <div className={styles.cell}>

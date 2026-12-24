@@ -41,6 +41,8 @@ export type DesktopBridge = {
   }>
   getSearchConfig: () => Promise<DesktopSearchConfig>
   setSearchConfig: (config: Partial<DesktopSearchConfig>) => Promise<DesktopSearchConfig>
+  /** 读取一个网页的原始内容（主进程不受 CORS 限制）；正文提炼在渲染进程做 */
+  readPage?: (url: string) => Promise<{ contentType?: string; body?: string; error?: string }>
   /** 桌面主进程持久化的设置（启动时同步读取；API Key 用系统安全存储加密） */
   getSettings?: () => Record<string, string | null>
   setSetting?: (key: string, value: string | null) => void

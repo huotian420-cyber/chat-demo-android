@@ -45,6 +45,7 @@ import {
 } from '../memory.js'
 import { getDesktopBridge } from '../desktop.js'
 import { runLocalSearch } from '../localSearch.js'
+import { describeImages, imageToDataUrl, LOCAL_VISION_ID, type VisionImage } from '../vision.js'
 import { buildSearchQuery, needsWebSearch, SEARCH_GUIDANCE } from '../searchIntent.js'
 import { DEFAULT_MODEL, isOfficialDeepseekModel } from '../model.js'
 import {
@@ -989,7 +990,7 @@ const reuploadInvalidatedFiles = (sessionId: string, request: Request, error: un
     }
     let changed = false
     const files = message.files.map((file) => {
-      if (!file.serverId || !targets.has(file.serverId)) {
+      if (!file.serverId || file.serverId === LOCAL_VISION_ID || !targets.has(file.serverId)) {
         return file
       }
       localIds.push(file.id)
@@ -1330,6 +1331,55 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
       try {
         const prepared = await prepareFiles(sessionId, request, controller.signal)
         preparing = false
+        // 识图模式：带图片的提问先把图片交给视觉模型看图，拿到的文字描述挂到用户消息上，
+        // 后面的请求（含重试/重发）都带上它；不进入界面展示，也不重复调视觉模型。
+        if (useSettings.getState().vision && !prepared.question.visionText) {
+          const images = prepared.question.files.filter(
+            (file) => file.isImage && file.serverId === LOCAL_VISION_ID
+          )
+          if (images.length > 0) {
+            const visionModel = useSettings.getState().visionModel
+            const payload: VisionImage[] = []
+            for (const image of images) {
+              const blob = await db.loadFile(image.id)
+              if (blob) {
+                payload.push({ name: image.name, dataUrl: await imageToDataUrl(blob) })
+              }
+            }
+            if (payload.length > 0) {
+              showToast({ key: 'visionReading', params: { count: payload.length } })
+              const outcome = await describeImages(
+                useSettings.getState().apiKey ?? '',
+                visionModel,
+                payload,
+                prepared.question.content,
+                controller.signal
+              )
+              if (controller.signal.aborted) {
+                reply = settleReply(reply, 'stopped', Date.now())
+                break
+              }
+              if (outcome.error) {
+                showToast({
+                  key: 'visionFailed',
+                  params: { model: visionModel, message: outcome.error.slice(0, 80) },
+                })
+              } else {
+                const visionText = outcome.text
+                updateSession(sessionId, (session) => ({
+                  ...session,
+                  messages: session.messages.map((message) =>
+                    message.id === prepared.question.id && message.role === 'user'
+                      ? { ...message, visionText }
+                      : message
+                  ),
+                }))
+                persist(sessionId)
+                prepared.question = { ...prepared.question, visionText }
+              }
+            }
+          }
+        }
         // 超阈值时先把较早轮次压成摘要（失败不阻断，退回原历史）
         const compacted = await compactIfNeeded(
           sessionId,

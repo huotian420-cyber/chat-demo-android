@@ -5,8 +5,8 @@
 
 - 上游版本：`chat-demo` v0.1.4（commit `cdf9617`）
 - 本仓产物：`dist/`（静态站点，可直接打开 `dist/index.html`）+ `deepseek-chat-demo.apk`
-- APK：`versionCode 18` / `versionName 2.4`，包名 `io.github.huotian.dschat`
-- Windows 版：`desktop/`（Electron 壳 + 本地聚合搜索 + 对话记录搜索 + 上下文压缩/长期记忆 + 多模型），发布在 [Releases](https://github.com/huotian420-cyber/chat-demo-android/releases)（`win-v1.9`，解压运行 `DeepSeekChat.exe`）
+- APK：`versionCode 19` / `versionName 2.5`，包名 `io.github.huotian.dschat`
+- Windows 版：`desktop/`（Electron 壳 + 本地聚合搜索 + 对话记录搜索 + 上下文压缩/长期记忆 + 多模型），发布在 [Releases](https://github.com/huotian420-cyber/chat-demo-android/releases)（`win-v1.10`，解压运行 `DeepSeekChat.exe`）
 - 首次使用：打开后在「设置」里填 DeepSeek API Key。数据（会话、附件、设置）只存在本机。
 
 ## 升级不会丢聊天记录
@@ -100,6 +100,8 @@ token 估算偏保守（CJK 按 1 字 1 token、英文 4 字符 1 token），宁
 - **记忆文件创建**（v2.3）：安卓设置「上下文与记忆 → 长期记忆」里可直接「新建记忆文件（.md）」（SAF 新建，写进当前记忆后绑定）；桌面端仍是自动创建的 userData/memories.md
 - **自动压缩写进 md**（v2.3）：自动/手动压缩生成的会话摘要会写进 memories.md 的「## 对话摘要」区（按会话分### 标题），设置页可展开查看；清压缩状态/删会话会同步删掉该摘要，摘要只作业档、不注入 system prompt
 - **中转站搜索修复**（v2.4，用真实测试 Key 验证）：实测 InitAPI 会把 `deepseek_web_search` 当作**客户端工具**返回 `tool_use`（input 为空），它并不在服务端执行——之前把 DeepSeek 家族模型送到中转走「官方搜索」会卡在思考里不出结果。现在只有官方地址才发官方搜索工具；中转地址（哪怕模型名是 deepseek-*）一律自动改用本地聚合搜索，实测能拿到 8 个网页并给出带日期的北京天气
+- **搜索读正文**（v2.5）：本地聚合搜索原来只把每条结果的 320 字摘要（snippet）交给模型，回答容易「只看了部分报道」。现在搜完会并行抓取前 4 条结果页的正文（单页上限 6000 字，HTML 去脚本/导航/样式后提取文本），以【网页正文】附在搜索结果里一起给模型；桌面端由主进程抓（不受 CORS 限制），安卓/浏览器走 fetch + CapacitorHttp 兜底。Tavily 只是返回摘要的搜索 API，不提供正文；正文由客户端自己抓，所以 key 有没有都能读
+- **识图**（v2.5）：输入框功能行新增「识图」开关（默认关）。开启后带图片提问会把图片以 `image_url`（data URL）发给识图模型（默认 `deepseek-flash`，设置里可改），拿到的文字描述挂到该条用户消息的 `visionText` 上，再交给当前聊天模型回答——不依赖 Files API，中转站也能用；图片不再上传（附件 serverId 用本地占位）。官方文档：deepseek-flash 支持图像理解，OpenAI 兼容 `/chat/completions` 的 `image_url` 是官方推荐的传图方式之一
 - **安卓默认走「官方联网搜索」**（v2.1 起）：声明 `deepseek_web_search` 交给 DeepSeek 原生搜索执行；安卓的中转 DeepSeek 模型也会带这个工具，中转不支持时会自动改用本地聚合搜索，不再静默变哑。桌面端默认仍是本地聚合
 
 ### 7. 多模型切换（v1.9，两端都有）
@@ -171,7 +173,7 @@ Electron 壳，复用同一套前端源码，多了两块：
   背景用 `src/assets/background.jpg`；桌面端与安卓统一深蓝配色（原先的蓝紫已全部换掉），网页版保持原样式。
 
 构建：`pwsh desktop/build-desktop.ps1 -Zip`（需要 `toolchain/electron33` 与 `@electron/asar`）。
-发布：GitHub Releases `win-v1.9` → `DeepSeekChat-win-x64.zip`（112MB），解压运行 `DeepSeekChat.exe`。
+发布：GitHub Releases `win-v1.10` → `DeepSeekChat-win-x64.zip`（112MB），解压运行 `DeepSeekChat.exe`。
 源码目录：`desktop/app/`（main/preload/search-service/websearch/renderer），`desktop/release/` 不进 git。
 
 ## 目录

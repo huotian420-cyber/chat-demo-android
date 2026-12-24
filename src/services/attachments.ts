@@ -8,6 +8,7 @@ import type { FilePurpose } from './api/types.js'
 import { loadFile } from './chat/db.js'
 import type { FileAttachment } from './chat/types.js'
 import { ACCEPT_FILE_EXTS } from './uploadExts.js'
+import { LOCAL_VISION_ID } from './vision.js'
 
 /** 允许上传的扩展名，按扩展名白名单过滤，清单见 uploadExts.ts */
 export const ACCEPTED_EXTS = ACCEPT_FILE_EXTS
@@ -214,11 +215,24 @@ export const cancelUpload = (id: string) => {
   setTask(id, null)
 }
 
+/**
+ * 识图模式：图片不上传 Files API（中转站通常没有 /files），只在本地交给视觉模型，
+ * 这里把任务直接标成完成、serverId 用占位符，发送时由识图流程替换成文字描述。
+ */
+export const markLocalVisionUpload = (id: string) => {
+  pending.get(id)?.controller.abort()
+  setTask(id, { status: 'done', serverId: LOCAL_VISION_ID })
+}
+
 /** 检查旧图片的 file_id。超限返回 null 以触发补传，无法读取原件时保留原 ID。 */
 export const checkImageFileIds = async (files: FileAttachment[], signal: AbortSignal) => {
   const checked = new Map<string, string | null>()
   for (const file of files) {
     if (!file.isImage || !file.serverId || file.imageSizeChecked || checked.has(file.id)) {
+      continue
+    }
+    // 识图模式下的本地图片（未上传）：不参与 Files API 检查
+    if (file.serverId === 'local-vision') {
       continue
     }
     throwIfAborted(signal)

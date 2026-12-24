@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('desktopBridge', {
   search: (request) => ipcRenderer.invoke('search:run', request),
   getSearchConfig: () => ipcRenderer.invoke('search:getConfig'),
   setSearchConfig: (config) => ipcRenderer.invoke('search:setConfig', config),
+  readPage: (url) => ipcRenderer.invoke('page:read', url),
   appInfo: () => ipcRenderer.invoke('app:info'),
   // 同步读取启动时需要的设置；写入走异步，主进程落盘到 userData/settings.json
   getSettings: () => {

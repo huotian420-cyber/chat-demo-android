@@ -224,6 +224,17 @@ export const en = {
   settingsApiBaseUrlPlaceholder: 'https://api.deepseek.com',
   settingsApiBaseUrlDescription:
     'Leave empty for the official endpoint. Accepts a relay or Anthropic-compatible service: https://host, https://host/anthropic, https://host/v1.',
+  visionSwitch: 'Vision',
+  visionSwitchTooltip: 'Send attached images to a vision model before answering',
+  visionReading: 'Reading images ({count})...',
+  visionFailed: 'Vision failed ({model}): {message}. Answering with the chat model directly; you can change the vision model in settings.',
+  visionModel: 'Vision model',
+  visionModelDescription: 'Official docs: deepseek-flash accepts image input. Works on relays without /files because images go through chat completions as image_url.',
+  visionModelPlaceholder: 'e.g. deepseek-flash / gpt-4o',
+  visionModelSave: 'Save',
+  visionModelSaved: 'Saved',
+  visionTitle: 'Image understanding',
+  visionDescription: 'When on, images in a question are first described by the vision model, then the chat model answers. Off: upload images via Files API as before.',
   localSearchFailed: 'Local search failed: {message} (switch backends or use built-in search in settings)',
   searchToolsRejected: 'This endpoint does not accept the built-in web search tool; answered without it. Switch to Local aggregate in settings.',
   searchToolsRejectedFallback: 'This endpoint does not accept the built-in web search tool; using local aggregate search instead.',
@@ -271,6 +282,7 @@ export const en = {
   settingsModelFilterGemini: 'Gemini',
   settingsModelFilterOther: 'Other',
 } satisfies Record<keyof typeof zh, string>
+
 
 
 

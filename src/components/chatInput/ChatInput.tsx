@@ -3,16 +3,18 @@ import { memo, useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import {
   IconGlobeLanguageOutline14,
   IconPaperclipOutline16,
+  IconPhotoOutline14,
   IconSendOutline16,
   IconStopFill16,
   IconThinkOutline14,
 } from '../base/icons.js'
-import { setModel, setSearch, setThinking, useSettings } from '../../services/settings.js'
+import { setModel, setSearch, setThinking, setVision, useSettings } from '../../services/settings.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { sendMessage, stopReply, useChatStore } from '../../services/chat/store.js'
 import { Select } from '../base/Select.js'
 import {
   addDraftFiles,
+  applyVisionToDraft,
   EMPTY_DRAFT,
   getDraft,
   prepareDraftMessage,
@@ -94,6 +96,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const importingHistory = useChatStore((state) => state.importingHistory)
   const isMobile = useIsMobile()
   const search = useSettings((state) => state.search)
+  const vision = useSettings((state) => state.vision)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const togglesRef = useRef<HTMLDivElement>(null)
@@ -279,6 +282,22 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
             >
               <IconGlobeLanguageOutline14 />
               <span className={styles.toggleLabel}>{t('search')}</span>
+            </button>
+          </Tooltip>
+          <Tooltip content={t('visionSwitchTooltip')}>
+            <button
+              type="button"
+              className={clsx(styles.toggle, vision && styles.selected)}
+              aria-label={t('visionSwitch')}
+              aria-pressed={vision}
+              onClick={() => {
+                const next = !vision
+                setVision(next)
+                applyVisionToDraft(sessionId, useSettings.getState().apiKey ?? '')
+              }}
+            >
+              <IconPhotoOutline14 />
+              <span className={styles.toggleLabel}>{t('visionSwitch')}</span>
             </button>
           </Tooltip>
           {/* 桌面端空间够，模型选择器跟开关排一行 */}

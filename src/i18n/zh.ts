@@ -214,6 +214,17 @@ export const zh = {
   settingsApiBaseUrlDescription:
     '留空使用官方地址。填中转站或 Anthropic 兼容服务地址；支持 https://host、https://host/anthropic、https://host/v1 等写法。',
   localSearchFailed: '本地搜索没跑起来：{message}（可到设置里换搜索后端或切回官方联网搜索）',
+  visionSwitch: '识图',
+  visionSwitchTooltip: '带图片提问时先让视觉模型看图，再回答',
+  visionReading: '识图中（{count} 张图片）...',
+  visionFailed: '识图失败（{model}）：{message}。已直接让当前模型回答，可在设置里换识图模型。',
+  visionModel: '识图模型',
+  visionModelDescription: '官方文档：deepseek-flash 支持图片输入。中转站没有 /files 时也能用（图片走对话接口的 image_url 传入）。',
+  visionModelPlaceholder: '例如 deepseek-flash / gpt-4o',
+  visionModelSave: '保存',
+  visionModelSaved: '已保存',
+  visionTitle: '识图（看图）',
+  visionDescription: '开启后，带图片的提问会先把图片交给识图模型描述，再把描述交给当前聊天模型回答。关闭则按原来的 Files API 上传图片。',
   searchToolsRejected: '当前接口不支持官方联网搜索工具，已自动改为不带搜索回答；可在设置里换「本地聚合」搜索',
   searchToolsRejectedFallback: '当前接口不支持官方联网搜索工具，已自动改用本地聚合搜索',
   settingsSearchMode: '联网搜索方式',
@@ -260,6 +271,7 @@ export const zh = {
   settingsModelFilterGemini: 'Gemini',
   settingsModelFilterOther: '其它',
 } as const
+
 
 
 

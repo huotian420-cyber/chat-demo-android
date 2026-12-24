@@ -198,6 +198,32 @@ app.whenReady().then(() => {
 
   ipcMain.handle('search:setConfig', async (_event, next) => searchService.setConfig(next || {}))
 
+  // 网页正文读取（本地搜索只给 snippet，回答前把结果页正文抓回来）
+  ipcMain.handle('page:read', async (_event, rawUrl) => {
+    try {
+      const url = new URL(String(rawUrl))
+      if (!/^https?:$/.test(url.protocol)) {
+        return { error: 'unsupported url' }
+      }
+      const response = await fetch(url, {
+        redirect: 'follow',
+        signal: AbortSignal.timeout(12000),
+        headers: {
+          accept: 'text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5',
+          'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36',
+        },
+      })
+      if (!response.ok) {
+        return { error: `HTTP ${response.status}` }
+      }
+      const contentType = response.headers.get('content-type') || ''
+      const body = (await response.text()).slice(0, 1500000)
+      return { contentType, body }
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+
   ipcMain.handle('app:info', async () => ({
     version: app.getVersion(),
     platform: process.platform,

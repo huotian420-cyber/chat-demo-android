@@ -40,6 +40,8 @@ export type UserMessage = MessageBranch & {
   content: string
   files: FileAttachment[]
   createdAt: number
+  /** 识图模式：发送时由视觉模型从本地图片生成的文字描述（不进入聊天记录展示） */
+  visionText?: string
 }
 
 /** 思考块：thinking_delta 累积，签名随 signature_delta 到达；历史轮次的思考服务端会丢弃，不回传 */

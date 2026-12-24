@@ -4,11 +4,15 @@ import { createId } from '../../utils/id.js'
 import {
   cancelUpload,
   isImage,
+  markLocalVisionUpload,
   resolveMimeType,
   uploadAttachment,
+  useUploads,
   validateFiles,
   type UploadTask,
 } from '../attachments.js'
+import { useSettings } from '../settings.js'
+import { LOCAL_VISION_ID } from '../vision.js'
 import type { FileAttachment } from './types.js'
 
 export type DraftAttachment = {
@@ -46,6 +50,11 @@ export const setDraftText = (sessionId: string | null, text: string) =>
   updateDraft(sessionId, (draft) => ({ ...draft, text }))
 
 const upload = (attachment: DraftAttachment, apiKey: string) => {
+  // 识图模式：图片只在本地交给视觉模型，不上传 Files API（中转站通常没有 /files）
+  if (attachment.isImage && useSettings.getState().vision) {
+    markLocalVisionUpload(attachment.id)
+    return
+  }
   // 上传任务负责记录错误，输入框的附件卡片展示失败及重试入口。
   void uploadAttachment(
     apiKey,
@@ -54,6 +63,24 @@ const upload = (attachment: DraftAttachment, apiKey: string) => {
     attachment.file.name,
     attachment.isImage
   ).catch(() => {})
+}
+
+/** 切换识图开关后，把草稿里已有的图片在「本地识图」和「Files API 上传」之间切换 */
+export const applyVisionToDraft = (sessionId: string | null, apiKey: string) => {
+  const vision = useSettings.getState().vision
+  for (const attachment of getDraft(sessionId).attachments) {
+    if (!attachment.isImage) {
+      continue
+    }
+    const task = useUploads.getState().tasks[attachment.id]
+    const currentServerId = task?.status === 'done' ? task.serverId : undefined
+    if (vision && currentServerId !== LOCAL_VISION_ID) {
+      upload(attachment, apiKey)
+    } else if (!vision && currentServerId === LOCAL_VISION_ID) {
+      cancelUpload(attachment.id)
+      upload(attachment, apiKey)
+    }
+  }
 }
 
 /** 整批校验通过后才加入草稿并开始上传。 */
