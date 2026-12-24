@@ -1,10 +1,11 @@
 {
   "name": "deepseek-chat-desktop",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "DeepSeek Chat 桌面版（chat-demo + 本地聚合搜索 + 多模型）",
   "private": true,
   "main": "main.mjs"
 }
+
 
 
 

@@ -46,7 +46,7 @@ import {
 import { getDesktopBridge } from '../desktop.js'
 import { runLocalSearch } from '../localSearch.js'
 import { buildSearchQuery, needsWebSearch, SEARCH_GUIDANCE } from '../searchIntent.js'
-import { DEFAULT_MODEL, isDeepseekModel, isOfficialDeepseekModel } from '../model.js'
+import { DEFAULT_MODEL, isOfficialDeepseekModel } from '../model.js'
 import {
   applyEvent,
   canContinueReply,
@@ -1308,13 +1308,17 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         )
       : ''
     // 桌面端/安卓本地聚合搜索：本轮要搜且存在桥时，用本地插件搜索结果替代官方 web_search。
-    // 用户选「官方」但当前不是 DeepSeek 模型时（例如中转站的其它模型），官方工具不可能被识别，
-    // 自动退回本地聚合，至少在手机上也真的能搜到东西。
+    // 「官方联网搜索」声明的 deepseek_web_search 是 DeepSeek 服务端工具——**只有发到官方地址才会被执行**。
+    // 实测 initapi 中转（deepseek-v4.1-flash-1214 / deepseek-flash）会把该工具转成标准的客户端
+    // tool_use（input 为空或仅 query），由调用方自己执行；我们没有客户端工具执行器，结果就是模型
+    // 停在「该搜一下」的思考里、永远不出搜索结果。所以中转模型（无论是否 DeepSeek 家族）统一走本地聚合。
     const desktop = getDesktopBridge()
     const searchMode = useSettings.getState().searchMode
     const requestedModel = initial.model ?? selectedModel()
     let useLocalSearch =
-      !!desktop && wantsSearch && (searchMode === 'local' || !isDeepseekModel(requestedModel))
+      !!desktop &&
+      wantsSearch &&
+      (searchMode === 'local' || !isOfficialDeepseekModel(requestedModel))
     let localSearchPrompt = ''
     let localSearchDone = false
     for (let attempt = 0; ; attempt += 1) {
@@ -1322,7 +1326,6 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
       let preparing = true
       let receivedContent = false
       let deepseek = false
-      let deepseekFamily = false
       let webSearch = false
       try {
         const prepared = await prepareFiles(sessionId, request, controller.signal)
@@ -1384,9 +1387,10 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         // 中转站里的 DeepSeek 模型（如 deepseek-v4.1-flash-1214）仍可带上官方 web_search 工具，
         // 由中转站转发给上游执行——否则「官方联网搜索」在手机中转模型上永远不会触发。
         deepseek = isOfficialDeepseekModel(model)
-        deepseekFamily = isDeepseekModel(model)
         webSearch = wantsSearch && !useLocalSearch
-        searchToolsOn = deepseek ? webSearch : deepseekFamily && webSearch && !searchToolsRejected
+        // DeepSeek 服务端工具只在官方地址上发（中转会把它们当客户端工具，见上面的说明）。
+        // 非官方地址如果连本地聚合也用不了（浏览器、没有桥），就干脆不带工具，只做普通回答。
+        searchToolsOn = deepseek && webSearch && !searchToolsRejected
         const events = streamMessage(
           useSettings.getState().apiKey ?? '',
           {
@@ -1531,4 +1535,6 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
     persist(sessionId)
   }
 }
+
+
 

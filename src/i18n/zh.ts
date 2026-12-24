@@ -218,7 +218,7 @@ export const zh = {
   searchToolsRejectedFallback: '当前接口不支持官方联网搜索工具，已自动改用本地聚合搜索',
   settingsSearchMode: '联网搜索方式',
   settingsSearchModeDescription:
-    '「本地聚合」用内置的多后端搜索插件（Exa/Parallel/DuckDuckGo/SearXNG 免 Key，也可配 Tavily/Serper/Brave 等），不消耗官方搜索配额；「官方」把 DeepSeek 原生联网搜索工具交给模型执行，需要当前模型和接口支持（中转站不支持时会自动改用本地聚合）。安卓默认走官方联网搜索。',
+    '「本地聚合」用内置的多后端搜索插件（Exa/Parallel/DuckDuckGo/SearXNG 免 Key，也可配 Tavily/Serper/Brave 等），不消耗官方搜索配额，桌面端和安卓都可用；「官方」是 DeepSeek 原生联网搜索工具，只在官方地址上真正可用，走中转站时会自动改用本地聚合。',
   settingsSearchModeLocal: '本地聚合（插件）',
   settingsSearchModeBuiltin: '官方联网搜索',
   settingsSearchBackends: '搜索后端',
@@ -260,6 +260,7 @@ export const zh = {
   settingsModelFilterGemini: 'Gemini',
   settingsModelFilterOther: '其它',
 } as const
+
 
 
 

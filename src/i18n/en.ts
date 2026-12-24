@@ -229,7 +229,7 @@ export const en = {
   searchToolsRejectedFallback: 'This endpoint does not accept the built-in web search tool; using local aggregate search instead.',
   settingsSearchMode: 'Web search mode',
   settingsSearchModeDescription:
-    'Local aggregate runs the bundled multi-backend search plugin (Exa/Parallel/DuckDuckGo/SearXNG keyless; Tavily/Serper/Brave optional). Built-in sends DeepSeek native web search tools to the model and needs model/endpoint support (falls back to Local aggregate when unsupported). Android defaults to Built-in.',
+    'Local aggregate runs the bundled multi-backend search plugin (Exa/Parallel/DuckDuckGo/SearXNG keyless; Tavily/Serper/Brave optional) and works on desktop and Android. Built-in is DeepSeek native web search, available only on the official endpoint; relays fall back to Local aggregate automatically.',
   settingsSearchModeLocal: 'Local aggregate (plugin)',
   settingsSearchModeBuiltin: 'Built-in search',
   settingsSearchBackends: 'Search backends',
@@ -271,6 +271,7 @@ export const en = {
   settingsModelFilterGemini: 'Gemini',
   settingsModelFilterOther: 'Other',
 } satisfies Record<keyof typeof zh, string>
+
 
 
 
