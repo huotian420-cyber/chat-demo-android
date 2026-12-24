@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import {
   clearMemories,
+  createMemoryFile,
   memoryFileKind,
   pickMemoryFile,
   removeMemory,
@@ -21,10 +22,27 @@ import styles from './MemorySection.module.css'
 export const MemorySection = () => {
   const t = useTranslate()
   const entries = useMemories((state) => state.entries)
+  const summaries = useMemories((state) => state.summaries)
+  const fileBound = useMemories((state) => state.fileBound)
   const [confirmClear, setConfirmClear] = useState(false)
   const [fileBusy, setFileBusy] = useState(false)
   const [fileError, setFileError] = useState(false)
   const kind = memoryFileKind()
+
+  const createFile = async () => {
+    if (fileBusy) {
+      return
+    }
+    setFileBusy(true)
+    setFileError(false)
+    try {
+      await createMemoryFile()
+    } catch {
+      setFileError(true)
+    } finally {
+      setFileBusy(false)
+    }
+  }
 
   const pickFile = async () => {
     if (fileBusy) {
@@ -84,15 +102,22 @@ export const MemorySection = () => {
       </div>
       {kind === 'android' ? (
         <div className={styles.fileRow}>
+          <Button variant="outlined" size="s" disabled={fileBusy} onClick={() => void createFile()}>
+            {t('memoryFileCreate')}
+          </Button>
           <Button variant="outlined" size="s" disabled={fileBusy} onClick={() => void pickFile()}>
             {fileBusy ? t('memoryFilePicking') : t('memoryFilePick')}
           </Button>
           <span className={styles.fileHint}>
-            {fileError ? t('memoryFileInvalid') : t('memoryFileHint')}
+            {fileError
+              ? t('memoryFileInvalid')
+              : fileBound
+                ? t('memoryFileBound', { count: entries.length + summaries.length })
+                : t('memoryFileHint')}
           </span>
         </div>
       ) : null}
-      {kind === 'android' && entries.length > 0 ? (
+      {kind === 'android' && fileBound ? (
         <button
           type="button"
           className={styles.fileUnbind}
@@ -120,6 +145,19 @@ export const MemorySection = () => {
           ))}
         </ul>
       )}
+      {summaries.length > 0 ? (
+        <details className={styles.summaries}>
+          <summary className={styles.summariesSummary}>
+            {t('memorySummariesTitle', { count: summaries.length })}
+          </summary>
+          {summaries.map((item) => (
+            <div key={item.id} className={styles.summaryItem}>
+              <div className={styles.summaryTitle}>{item.title || t('memorySummaryUntitled')}</div>
+              <div className={styles.summaryText}>{item.text}</div>
+            </div>
+          ))}
+        </details>
+      ) : null}
     </div>
   )
 }

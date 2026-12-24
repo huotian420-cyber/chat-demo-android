@@ -25,23 +25,73 @@ export const isDeepseekModel = (model: string | null | undefined): boolean =>
 export const isOfficialDeepseekModel = (model: string | null | undefined): boolean =>
   isDeepseekModel(model) && isOfficialApi()
 
+/** 模型厂商分类：模型列表按厂商分组/筛选（中转站常常把几十家模型混在一起） */
+export type ModelProvider = 'deepseek' | 'claude' | 'gpt' | 'gemini' | 'other'
+
+export const MODEL_PROVIDERS: ModelProvider[] = ['deepseek', 'claude', 'gpt', 'gemini', 'other']
+
+export const modelProvider = (id: string): ModelProvider => {
+  const s = (id ?? '').trim().toLowerCase()
+  if (s.startsWith('deepseek')) {
+    return 'deepseek'
+  }
+  if (s.includes('claude') || s.includes('sonnet') || s.includes('opus') || s.includes('haiku')) {
+    return 'claude'
+  }
+  if (s.includes('gpt') || /^o\d/.test(s) || s.includes('chatgpt') || s.includes('codex')) {
+    return 'gpt'
+  }
+  if (s.includes('gemini')) {
+    return 'gemini'
+  }
+  return 'other'
+}
+
+const PROVIDER_RANK: Record<ModelProvider, number> = {
+  deepseek: 0,
+  claude: 1,
+  gpt: 2,
+  gemini: 3,
+  other: 4,
+}
+
+/** DeepSeek 自家模型排最前，其余按厂商、名称排序 */
+export const sortModelsByProvider = (ids: string[]): string[] =>
+  [...ids].sort((a, b) => {
+    const rank = PROVIDER_RANK[modelProvider(a)] - PROVIDER_RANK[modelProvider(b)]
+    return rank !== 0 ? rank : a.localeCompare(b)
+  })
+
+/** 取列表项里的模型 ID：优先 id，其次 model，最后才是 name（name 常常是显示名，不能和 id 一起都当模型） */
+const readModelId = (item: unknown): string | null => {
+  if (typeof item === 'string') {
+    return item
+  }
+  if (!item || typeof item !== 'object') {
+    return null
+  }
+  const record = item as Record<string, unknown>
+  for (const key of ['id', 'model', 'name']) {
+    const value = record[key]
+    if (typeof value === 'string' && value.trim()) {
+      return value
+    }
+  }
+  return null
+}
+
 /** 解析 GET /models 的返回，兼容 OpenAI / Anthropic / 中转站的几种形状 */
 export const parseModelIds = (payload: unknown): string[] => {
   const ids: string[] = []
   const push = (value: unknown) => {
-    if (typeof value === 'string' && value.trim() && !ids.includes(value.trim())) {
-      ids.push(value.trim())
+    const id = readModelId(value)?.trim()
+    if (id && !ids.includes(id)) {
+      ids.push(id)
     }
   }
   if (Array.isArray(payload)) {
     for (const item of payload) {
-      if (typeof item === 'string') {
-        push(item)
-      } else if (item && typeof item === 'object') {
-        push((item as { id?: unknown }).id)
-        push((item as { model?: unknown }).model)
-        push((item as { name?: unknown }).name)
-      }
+      push(item)
     }
   } else if (payload && typeof payload === 'object') {
     const record = payload as Record<string, unknown>
@@ -49,13 +99,7 @@ export const parseModelIds = (payload: unknown): string[] => {
       const value = record[key]
       if (Array.isArray(value)) {
         for (const item of value) {
-          if (typeof item === 'string') {
-            push(item)
-          } else if (item && typeof item === 'object') {
-            push((item as { id?: unknown }).id)
-            push((item as { model?: unknown }).model)
-            push((item as { name?: unknown }).name)
-          }
+          push(item)
         }
       }
     }

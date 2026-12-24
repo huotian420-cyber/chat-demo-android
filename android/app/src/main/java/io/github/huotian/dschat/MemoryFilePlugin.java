@@ -92,6 +92,78 @@ public class MemoryFilePlugin extends Plugin {
         startActivityForResult(call, intent, "handlePick");
     }
 
+    /** 让用户选个位置新建 memories.md，并把当前记忆内容写进去（之后自动读写这个文件） */
+    @PluginMethod
+    public void create(PluginCall call) {
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("text/markdown");
+        intent.putExtra(Intent.EXTRA_TITLE, "memories.md");
+        startActivityForResult(call, intent, "handleCreate");
+    }
+
+    @ActivityCallback
+    private void handleCreate(PluginCall call, ActivityResult result) {
+        if (call == null) {
+            return;
+        }
+        Intent data = result.getData();
+        if (result.getResultCode() != android.app.Activity.RESULT_OK || data == null || data.getData() == null) {
+            call.reject("cancelled", "USER_CANCELLED");
+            return;
+        }
+        Uri uri = data.getData();
+        String text = call.getString("text", "# DeepSeek Chat 长期记忆\n\n");
+        try {
+            bindUri(uri);
+            writeUri(uri, text);
+            String name = prefs().getString(KEY_NAME, "memories.md");
+            JSObject ret = new JSObject();
+            ret.put("text", text);
+            ret.put("name", name == null ? "memories.md" : name);
+            ret.put("created", true);
+            call.resolve(ret);
+        } catch (Exception error) {
+            call.reject("无法创建记忆文件：" + error.getMessage(), "MEMORY_CREATE_FAILED");
+        }
+    }
+
+    /** 记住选中的文件并保留持久授权 */
+    private void bindUri(Uri uri) {
+        try {
+            getContext()
+                    .getContentResolver()
+                    .takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        } catch (SecurityException ignored) {
+            // 个别文件提供方不支持持久授权，仍可本次会话读写
+        }
+        String name = uri.getLastPathSegment();
+        try {
+            if (DocumentsContract.isDocumentUri(getContext(), uri)) {
+                String[] display = displayName(uri);
+                if (display != null && display.length > 0) {
+                    name = display[0];
+                }
+            }
+        } catch (Exception ignored) {
+            // 用最后一段路径也行
+        }
+        prefs().edit().putString(KEY_URI, uri.toString()).putString(KEY_NAME, name == null ? "memories.md" : name).apply();
+    }
+
+    private void writeUri(Uri uri, String text) throws Exception {
+        OutputStream out = getContext().getContentResolver().openOutputStream(uri, "wt");
+        if (out == null) {
+            throw new IllegalStateException("无法打开记忆文件");
+        }
+        try {
+            out.write(text.getBytes(StandardCharsets.UTF_8));
+            out.flush();
+        } finally {
+            out.close();
+        }
+    }
+
     @ActivityCallback
     private void handlePick(PluginCall call, ActivityResult result) {
         if (call == null) {
@@ -105,25 +177,8 @@ public class MemoryFilePlugin extends Plugin {
         Uri uri = data.getData();
         try {
             // 持久授权：应用重启后仍能读写这个文件
-            try {
-                getContext()
-                        .getContentResolver()
-                        .takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-            } catch (SecurityException ignored) {
-                // 个别文件提供方不支持持久授权，仍可本次会话读写
-            }
-            String name = uri.getLastPathSegment();
-            try {
-                if (DocumentsContract.isDocumentUri(getContext(), uri)) {
-                    String[] display = displayName(uri);
-                    if (display != null && display.length > 0) {
-                        name = display[0];
-                    }
-                }
-            } catch (Exception ignored) {
-                // 用最后一段路径也行
-            }
-            prefs().edit().putString(KEY_URI, uri.toString()).putString(KEY_NAME, name == null ? "memories.md" : name).apply();
+            bindUri(uri);
+            String name = prefs().getString(KEY_NAME, "memories.md");
             String text = readUri(uri);
             JSObject ret = new JSObject();
             ret.put("text", text == null ? "" : text);

@@ -187,7 +187,11 @@ export const zh = {
   contextClearCompaction: '展开完整历史',
   contextSummaryLabel: '早期对话摘要',
   memoryDescriptionDesktop: '从对话摘要里提取的长期信息，会随每次请求发送给模型。存在本机 userData/memories.md，可直接用编辑器修改。',
-  memoryFilePick: '选择记忆文件（.md）',
+  memoryFilePick: '选择已有文件',
+  memoryFileCreate: '新建记忆文件（.md）',
+  memoryFileBound: '已绑定记忆文件（{count} 条）',
+  memorySummariesTitle: '自动压缩的对话摘要（{count} 个）',
+  memorySummaryUntitled: '未命名对话',
   memoryFilePicking: '正在读取...',
   memoryFileHint: '选一个本机的 .md 文件，之后自动从它读取并写回；用编辑器改文件即可增删记忆。',
   memoryFileInvalid: '这个文件里没有可用的记忆条目（每行以 - 开头）',
@@ -248,7 +252,16 @@ export const zh = {
   settingsModelHide: '隐藏这个模型',
   settingsModelHidden: '已隐藏 {count} 个模型',
   settingsModelRestore: '恢复隐藏的模型',
+  settingsModelFilterLabel: '按来源筛选模型',
+  settingsModelFilterAll: '全部',
+  settingsModelFilterDeepseek: 'DeepSeek',
+  settingsModelFilterClaude: 'Claude',
+  settingsModelFilterGpt: 'GPT',
+  settingsModelFilterGemini: 'Gemini',
+  settingsModelFilterOther: '其它',
 } as const
+
+
 
 
 

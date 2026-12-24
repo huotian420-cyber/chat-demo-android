@@ -22,6 +22,7 @@ type ExportFilePluginType = {
 type MemoryFilePluginType = {
   read: () => Promise<{ text?: string | null; name?: string | null }>
   pick: () => Promise<{ text?: string | null; name?: string | null }>
+  create: (options: { text: string }) => Promise<{ text?: string | null; name?: string | null }>
   write: (options: { text: string }) => Promise<void>
   clear: () => Promise<void>
 }
@@ -52,6 +53,7 @@ export const installNativeBridge = () => {
     MemoryFile: {
       read: () => MemoryFile.read(),
       pick: () => MemoryFile.pick(),
+      create: (options: { text: string }) => MemoryFile.create(options),
       write: (options: { text: string }) => MemoryFile.write(options),
       clear: () => MemoryFile.clear(),
     },

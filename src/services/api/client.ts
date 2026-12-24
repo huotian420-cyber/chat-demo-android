@@ -105,10 +105,11 @@ export const verifyApiKey = async (apiKey: string, signal?: AbortSignal): Promis
  * 返回形状兼容 OpenAI / Anthropic / 中转站的几种写法。
  *
  * 不同中转站的模型列表路径不统一（/models、/v1/models、/anthropic/v1/models），
- * 这里按候选依次尝试；都失败就抛出最后一个错误，由界面提示手动输入模型名。
+ * 这里把候选都试一遍并合并结果——有些网关只返回分组/厂商的模型子集；
+ * 若某个候选返回的不是 JSON（例如网关把未知路径回退成首页 HTML），跳过它继续试下一个。
  */
 export const fetchModelIds = async (apiKey: string, signal?: AbortSignal): Promise<string[]> => {
-  const { parseModelIds } = await import('../model.js')
+  const { parseModelIds, sortModelsByProvider } = await import('../model.js')
   const urls = resolveApiUrls()
   const candidates: string[] = []
   const pushCandidate = (url: string) => {
@@ -121,27 +122,40 @@ export const fetchModelIds = async (apiKey: string, signal?: AbortSignal): Promi
   try {
     const origin = new URL(urls.modelsBase).origin
     pushCandidate(`${origin}/v1/models`)
+    pushCandidate(`${origin}/v1/models?limit=1000`)
   } catch {
     // 非法地址留给后面的请求报错
   }
+  // OpenAI 兼容客户端常用的 x-api-key 头：个别网关认它不认 Bearer
+  const headers = { Authorization: `Bearer ${apiKey}`, 'x-api-key': apiKey }
 
+  const merged: string[] = []
+  let success = false
   let lastError: unknown
   for (const url of candidates) {
     try {
-      const response = await request(url, {
-        method: 'GET',
-        headers: { Authorization: `Bearer ${apiKey}` },
-        signal,
-      })
+      const response = await request(url, { method: 'GET', headers, signal })
+      const contentType = response.headers.get('Content-Type') ?? ''
+      if (!contentType.toLowerCase().includes('json')) {
+        // 网关把未知路径回退成首页/登录页：不是模型列表，试下一个候选
+        continue
+      }
       const payload: unknown = await response.json()
       const ids = parseModelIds(payload)
       if (ids.length > 0) {
-        return ids
+        success = true
+        for (const id of ids) {
+          if (!merged.includes(id)) {
+            merged.push(id)
+          }
+        }
       }
-      lastError = new ApiError('protocol', `No models returned by ${url}`)
     } catch (error) {
       lastError = error
     }
+  }
+  if (success) {
+    return sortModelsByProvider(merged)
   }
   throw lastError instanceof Error
     ? lastError

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useTranslate } from '../../i18n/index.js'
+import clsx from 'clsx'
+import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import { ApiError, fetchModelIds } from '../../services/api/client.js'
 import { classifyApiError } from '../../services/api/errors.js'
 import {
@@ -9,9 +10,22 @@ import {
   setModels,
   useSettings,
 } from '../../services/settings.js'
+import {
+  MODEL_PROVIDERS,
+  modelProvider,
+  type ModelProvider,
+} from '../../services/model.js'
 import { IconTrashOutline16 } from '../base/icons.js'
 import { Button } from '../base/Button.js'
 import styles from './Settings.module.css'
+
+const PROVIDER_LABEL: Record<ModelProvider, TranslationKey> = {
+  deepseek: 'settingsModelFilterDeepseek',
+  claude: 'settingsModelFilterClaude',
+  gpt: 'settingsModelFilterGpt',
+  gemini: 'settingsModelFilterGemini',
+  other: 'settingsModelFilterOther',
+}
 
 /**
  * 「API 与搜索」里的模型区：
@@ -27,6 +41,13 @@ export const ModelSettings = () => {
   const [manual, setManual] = useState('')
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [provider, setProvider] = useState<ModelProvider | 'all'>('all')
+  const counts = models.reduce<Record<string, number>>((acc, id) => {
+    const key = modelProvider(id)
+    acc[key] = (acc[key] ?? 0) + 1
+    return acc
+  }, {})
+  const visibleModels = provider === 'all' ? models : models.filter((id) => modelProvider(id) === provider)
 
   const refresh = async (key = apiKey) => {
     if (!key || refreshing) {
@@ -86,7 +107,7 @@ export const ModelSettings = () => {
             {!models.includes(model) ? (
               <option value="">{model || t('settingsModelEmpty')}</option>
             ) : null}
-            {models.map((id) => (
+            {visibleModels.map((id) => (
               <option key={id} value={id}>
                 {id}
               </option>
@@ -105,9 +126,34 @@ export const ModelSettings = () => {
         {models.length === 0 ? (
           <div className={styles.description}>{t('settingsModelEmpty')}</div>
         ) : null}
+        {models.length > 0 ? (
+          <div className={styles.modelFilters} role="tablist" aria-label={t('settingsModelFilterLabel')}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={provider === 'all'}
+              className={clsx(styles.modelFilter, provider === 'all' && styles.modelFilterActive)}
+              onClick={() => setProvider('all')}
+            >
+              {t('settingsModelFilterAll')} {models.length}
+            </button>
+            {MODEL_PROVIDERS.filter((key) => (counts[key] ?? 0) > 0).map((key) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={provider === key}
+                className={clsx(styles.modelFilter, provider === key && styles.modelFilterActive)}
+                onClick={() => setProvider(key)}
+              >
+                {t(PROVIDER_LABEL[key])} {counts[key]}
+              </button>
+            ))}
+          </div>
+        ) : null}
         {models.length > 1 ? (
           <div className={styles.modelList}>
-            {models.map((id) => (
+            {visibleModels.map((id) => (
               <div key={id} className={styles.modelListItem}>
                 <span className={styles.modelListName} title={id}>
                   {id}

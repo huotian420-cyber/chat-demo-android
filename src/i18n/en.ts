@@ -196,7 +196,11 @@ export const en = {
   contextClearCompaction: 'Show full history',
   contextSummaryLabel: 'Earlier conversation summary',
   memoryDescriptionDesktop: 'Long-term facts extracted from chat summaries, sent with every request. Stored in userData/memories.md; edit the file directly to change them.',
-  memoryFilePick: 'Choose memory file (.md)',
+  memoryFilePick: 'Choose existing file',
+  memoryFileCreate: 'Create memory file (.md)',
+  memoryFileBound: 'Memory file linked ({count} entries)',
+  memorySummariesTitle: 'Auto-compacted conversation summaries ({count})',
+  memorySummaryUntitled: 'Untitled chat',
   memoryFilePicking: 'Reading...',
   memoryFileHint: 'Pick a .md file; the app reads from it and writes back automatically. Edit the file to add or remove memories.',
   memoryFileInvalid: 'No memory entries found in that file (each line should start with -)',
@@ -259,7 +263,16 @@ export const en = {
   settingsModelHide: 'Hide this model',
   settingsModelHidden: '{count} models hidden',
   settingsModelRestore: 'Restore hidden models',
+  settingsModelFilterLabel: 'Filter models by provider',
+  settingsModelFilterAll: 'All',
+  settingsModelFilterDeepseek: 'DeepSeek',
+  settingsModelFilterClaude: 'Claude',
+  settingsModelFilterGpt: 'GPT',
+  settingsModelFilterGemini: 'Gemini',
+  settingsModelFilterOther: 'Other',
 } satisfies Record<keyof typeof zh, string>
+
+
 
 
 

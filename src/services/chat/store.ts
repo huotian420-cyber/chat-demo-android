@@ -37,7 +37,12 @@ import {
   summarizeRounds,
   type ContextConfig,
 } from './context.js'
-import { addMemories, formatMemories } from '../memory.js'
+import {
+  addMemories,
+  formatMemories,
+  removeSessionSummary,
+  saveSessionSummary,
+} from '../memory.js'
 import { getDesktopBridge } from '../desktop.js'
 import { runLocalSearch } from '../localSearch.js'
 import { buildSearchQuery, needsWebSearch, SEARCH_GUIDANCE } from '../searchIntent.js'
@@ -552,6 +557,7 @@ const removeSessionData = async (id: string): Promise<boolean> => {
       return true
     }
     sessionLoads.delete(id)
+    removeSessionSummary(id)
     sessionAccess.delete(id)
     unsavedSessions.delete(id)
     pendingFiles.delete(id)
@@ -1049,6 +1055,8 @@ const compactIfNeeded = async (
       },
     }))
     persist(sessionId)
+    // 自动压缩的摘要同步写进 memories.md 的「对话摘要」区（存档，方便查看/整理）
+    saveSessionSummary(sessionId, getSession(sessionId)?.title ?? '', summary)
     // 从摘要提取长期记忆；失败不影响对话
     const memories = await extractMemories(summary, apiKey, model, signal)
     if (memories.length > 0) {
@@ -1080,6 +1088,7 @@ const compactIfNeeded = async (
       },
     }))
     persist(sessionId)
+    saveSessionSummary(sessionId, getSession(sessionId)?.title ?? '', summary)
     showToast({
       key: 'contextCompactedLocal',
       params: { rounds: plan.rounds.length },
@@ -1129,6 +1138,7 @@ export const compactSession = async (
       },
     }))
     persist(sessionId)
+    saveSessionSummary(sessionId, getSession(sessionId)?.title ?? '', summary)
   }
   // 本地兜底：不发任何请求，纯截断。上下文已爆时这是唯一一定能成功的路径。
   if (options.preferLocal) {
@@ -1187,6 +1197,7 @@ export const clearCompaction = (sessionId: string) => {
     return next
   })
   persist(sessionId)
+  removeSessionSummary(sessionId)
 }
 
 /**
@@ -1220,6 +1231,7 @@ const emergencyCompact = (
     },
   }))
   persist(sessionId)
+  saveSessionSummary(sessionId, getSession(sessionId)?.title ?? '', summary)
   showToast({
     key: 'contextCompactedLocal',
     params: { rounds: plan.rounds.length },

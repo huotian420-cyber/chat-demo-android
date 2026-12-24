@@ -584,6 +584,24 @@ app.whenReady().then(() => {
             }
           })()`)
           console.log('SMOKE_MEMORY_MD ' + JSON.stringify(memoryCheck))
+          // 带「对话摘要」区的 memories.md：摘要应出现在设置页并写回时不丢
+          writeMemory(
+            '# DeepSeek Chat 长期记忆\n\n- 测试记忆：用户喜欢深蓝色\n\n## 对话摘要（自动压缩生成，仅供参考）\n\n### 我的测试对话\n\n用户问过天气，助手回答了晴天。\n'
+          )
+          await new Promise((resolve) => setTimeout(resolve, 800))
+          const summaryCheck = await mainWindow.webContents.executeJavaScript(`(async () => {
+            const panel = document.querySelector('[role="tabpanel"]')
+            const details = panel ? panel.querySelector('details') : null
+            if (details) details.open = true
+            await new Promise((resolve) => setTimeout(resolve, 200))
+            const text = panel ? panel.innerText : ''
+            return {
+              hasSummarySection: text.includes('自动压缩的对话摘要'),
+              hasSummaryTitle: text.includes('我的测试对话'),
+              hasSummaryText: text.includes('用户问过天气，助手回答了晴天。'),
+            }
+          })()`)
+          console.log('SMOKE_MEMORY_SUMMARY ' + JSON.stringify(summaryCheck))
           // 在界面里删掉这条记忆 → 应写回 memories.md
           const memoryRemoved = await mainWindow.webContents.executeJavaScript(`(async () => {
             const panel = document.querySelector('[role="tabpanel"]')
@@ -596,7 +614,11 @@ app.whenReady().then(() => {
           await new Promise((resolve) => setTimeout(resolve, 500))
           console.log(
             'SMOKE_MEMORY_REMOVE ' +
-              JSON.stringify({ ...memoryRemoved, fileText: readMemory().slice(0, 120) })
+              JSON.stringify({
+                ...memoryRemoved,
+                fileText: readMemory().slice(0, 120),
+                keepsSummary: readMemory().includes('我的测试对话'),
+              })
           )
         }
       } catch (error) {
